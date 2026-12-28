@@ -60,8 +60,8 @@
  const records=[
  {key:'atico',town:'Ático – Ocoña',kind:'closed',title:'Interrupción en la Panamericana Sur',where:'PE-1S · tramo Ático–Ocoña',date:'28 dic 2026',detail:'El cierre sigue reportado por el ministro de Transportes. No se ha confirmado la reapertura.',url:'https://www.exitosanoticias.pe/exitosa-peru/huaico-bloquea-tramo-via-ocona-atico-arequipa-transito-vehicular-peatonal-esta-restringido-alerta-mtc-n191291',source:'Exitosa / MTC',target:'aticoMap'},
  {key:'chala',town:'Chala',kind:'closed',title:'Huaico en Las Muñequitas',where:'PE-1S · km 620',date:'28 dic 2026 · 8:35 a. m.',detail:'Corte de la carretera reportado. No se ha confirmado la reapertura.',url:'https://diariocorreo.pe/edicion/arequipa/otro-huaico-destruye-tramo-de-la-panamericana-sur-en-chala-en-arequipa-y-bloquea-transito-video-noticia/',source:'Diario Correo'},
- {key:'camana809',town:'Camaná',kind:'restricted',title:'Activación de quebrada',where:'PE-1S · km 809 · Mariscal Cáceres',date:'26 dic 2026 · 4:17 p. m.',detail:'Registro SIGEA-261226-03: tránsito restringido en sentido sur–norte por activación de quebradas. El estado corresponde a la captura compartida; no se ha verificado en directo.',url:official,source:'SUTRAN · registro mostrado en captura',xy:[117,119]},
- {key:'matarani',town:'Mollendo',kind:'restricted',title:'Derrumbes en el acceso a Matarani',where:'Bajada de Guerreros / vía Arequipa–Matarani',date:'28 dic 2026',detail:'Cierre preventivo de la bajada de Guerreros y restricciones en la vía a Matarani reportados. No se ha confirmado reapertura total.',url:routes[0].src,source:'Yo Soy Independiente',xy:routes[0].pin},
+ {key:'camana809',town:'Camaná',kind:'restricted',title:'Activación de quebrada',where:'PE-1S · km 809 · Mariscal Cáceres',date:'26 dic 2026 · 4:17 p. m.',detail:'Registro SIGEA-261226-03: tránsito restringido en sentido sur–norte por activación de quebradas. Último registro disponible; sin confirmación en tiempo real.',url:official,source:'SUTRAN · registro mostrado en captura',xy:[117,119]},
+ {key:'matarani',town:'Mollendo',kind:'closed',title:'Derrumbes en el acceso a Matarani',where:'Bajada de Guerreros / vía Arequipa–Matarani',date:'28 dic 2026',detail:'Cierre preventivo de la bajada de Guerreros y restricciones en la vía a Matarani reportados. No se ha confirmado reapertura total.',url:routes[0].src,source:'Yo Soy Independiente',xy:routes[0].pin},
  {key:'ilo',town:'Ilo',kind:'restricted',title:'Restricciones en la Costanera Norte',where:'Pacocha · km 224 y 227',date:'27 dic 2026',detail:'Restricciones asociadas a las quebradas La Gallina y Záparo. No se ha confirmado la reapertura total.',url:routes[2].src,source:'La Prensa Regional',xy:routes[2].pin}
  ];
  const style=document.createElement('style');
@@ -82,10 +82,18 @@
  region.querySelector('#localities').after(panel);
  const buttons=panel.querySelector('.incident-tools'),list=panel.querySelector('.incident-list'),info=panel.querySelector('.incident-info');
  let filter='all',active=null;
+ const routeFor={atico:1,chala:1,camana809:1,matarani:0,ilo:2};
+ const originalSelectRoute=selectRoute;
+ selectRoute=function(i){
+  if(active&&(routeFor[active]!==i||(active==='ilo'&&iloWay!=='Mollendo, Perú'))){active=null;info.hidden=true;list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'))}
+  originalSelectRoute(i);map.querySelectorAll('[data-route-tip]').forEach(p=>p.classList.add('route-tip-target'));
+ };
  function show(r){
+  if(r.key==='ilo')iloWay='Mollendo, Perú';
+  selectRoute(routeFor[r.key]);
   active=r.key;info.hidden=false;info.replaceChildren();
   const head=document.createElement('strong');head.textContent=r.town+' · '+r.title;
-  const state=document.createElement('small');state.textContent=(r.kind==='closed'?'Interrupción reportada':'Restricción reportada')+' · '+r.where+' · '+r.date;
+  const state=document.createElement('small');state.textContent=(r.key==='matarani'?'Cierre en un sector reportado':r.kind==='closed'?'Interrupción reportada':'Restricción reportada')+' · '+r.where+' · '+r.date;
   const p=document.createElement('p');p.textContent=r.detail;
   const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.textContent='Ver reporte';a.title=r.source;a.setAttribute('aria-label','Ver reporte de '+r.source);a.className='incident-source';info.append(head,state,p,a);
   list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===active)));
@@ -96,7 +104,7 @@
   if(r.target){const node=document.getElementById(r.target);if(node){markers.set(r.key,node);node.addEventListener('click',()=>show(r));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')show(r)})}}
   if(!r.xy)continue;
   const [x,y]=r.xy,g=document.createElementNS(svgNs,'g');g.setAttribute('class','road-alert-pin');g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',r.town+': '+r.title+' (ubicación aproximada)');
-  for(const [tag,attributes] of [['circle',{cx:x,cy:y,r:12,fill:'#bb7013',stroke:'#fff','stroke-width':2}],['text',{x:x,y:y+5}]]){
+  for(const [tag,attributes] of [['circle',{cx:x,cy:y,r:12,fill:r.kind==='closed'?'#bb2934':'#bb7013',stroke:'#fff','stroke-width':2}],['text',{x:x,y:y+5}]]){
    const n=document.createElementNS(svgNs,tag);Object.entries(attributes).forEach(([k,v])=>n.setAttribute(k,v));if(tag==='text')n.textContent='!';g.append(n)
   }
   g.addEventListener('click',()=>show(r));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(r)}});map.append(g);markers.set(r.key,g)
@@ -108,7 +116,7 @@
  function render(){
   list.replaceChildren();for(const r of records){const visible=filter==='all'||r.kind===filter;const m=markers.get(r.key);if(m){if(m.classList.contains('road-alert-pin'))m.style.display=visible?'':'none';else m.style.opacity=visible?'1':'.42';}if(!visible)continue;
    const b=document.createElement('button');b.type='button';b.dataset.key=r.key;b.dataset.kind=r.kind;b.setAttribute('aria-pressed',String(active===r.key));b.textContent=r.town;
-   const small=document.createElement('small');small.textContent=r.kind==='closed'?'Interrumpido · reporte':'Restringido · reporte';b.append(small);b.onclick=()=>show(r);list.append(b)
+   const small=document.createElement('small');small.textContent=r.key==='matarani'?'Cierre en un sector · reporte':r.kind==='closed'?'Interrumpido · reporte':'Restringido · reporte';b.append(small);b.onclick=()=>show(r);list.append(b)
   }
   buttons.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===filter)));
   if(active&&!records.some(r=>r.key===active&&(filter==='all'||r.kind===filter))){active=null;info.hidden=true}
@@ -117,8 +125,50 @@
  render();
  // Pan and zoom on the local map, without changing geographic accuracy.
  const figure=map.parentElement,bar=document.createElement('div');bar.className='regional-map-tools';bar.setAttribute('aria-label','Controles del mapa local');figure.insertBefore(bar,map);
+ // Small route explanations; these are dated editorial assessments, not live status.
+ map.querySelector('#aticoMap path[stroke=transparent]')?.setAttribute('pointer-events','none');
+ const tips=[
+  ['#trunk','Arequipa · acceso común','Precaución por lluvias. Comprueba el tránsito antes de salir.','caution'],
+  ['#r1','Arequipa – Camaná','Precaución por lluvias y posibles desprendimientos. Paso hasta las playas sin confirmar.','caution'],
+  ['#r0','Arequipa – Mollendo','Cierre reportado en la bajada de Guerreros y restricciones hacia Matarani. Reapertura sin confirmar.','closed'],
+  ['#r2','Mollendo – Ilo','Restricciones reportadas en Pacocha, km 224 y 227 de la Costanera Norte.','caution'],
+  ['#inland','Arequipa – Moquegua – Ilo','Tránsito de todo el recorrido sin confirmar. Precaución por el tiempo.','caution'],
+  ['#aticoMap path[d^="M142 128 L125"]','Camaná – Ocoña','Precaución: quebrada activada en el km 809. Restricción reportada por SUTRAN.','caution'],
+  ['#aticoMap path[d^="M87 98 L71"]','Ocoña – Ático','Interrupción reportada por huaicos y daños en la carretera.','closed'],
+  ['a[href="#noticia-chala"] path','Ático – Chala','Corte reportado en Las Muñequitas, km 620. Sin reapertura confirmada.','closed']
+ ];
+ const tip=document.createElement('div');tip.className='route-hover-tip';tip.id='route-hover-tip';tip.setAttribute('role','tooltip');tip.hidden=true;
+ figure.style.position='relative';figure.append(tip);
+ const tipCss=document.createElement('style');tipCss.textContent='.route-hover-tip{position:absolute;z-index:4;pointer-events:none;width:max-content;max-width:min(245px,calc(100% - 12px));padding:9px 11px;border-radius:8px;background:#fff;box-shadow:0 5px 18px #243f4040;border:1px solid #c5d4ce;border-left:4px solid #b96b0d;color:#173e43;font-size:12px;line-height:1.35}.route-hover-tip[data-kind=closed]{border-left-color:#bb2934}.route-hover-tip strong{display:block;font-size:13px;margin-bottom:3px}.route-tip-target{cursor:pointer!important}.route-tip-target:focus-visible{outline:none;filter:drop-shadow(0 0 3px #174d50)}';document.head.append(tipCss);
+ let pinned=null,shown=null;
+ function hideTip(){tip.hidden=true;shown=null;pinned=null}
+ function showTip(path,record,e){
+  shown=path;tip.dataset.kind=record[3];tip.replaceChildren();
+  const name=document.createElement('strong');name.textContent=record[1];const msg=document.createElement('span');msg.textContent=record[2];tip.append(name,msg);tip.hidden=false;
+  const frame=figure.getBoundingClientRect(),bounds=map.getBoundingClientRect();
+  let x,y;
+  if(e&&Number.isFinite(e.clientX)&&e.clientX!==0){x=e.clientX;y=e.clientY}
+  else{const point=path.getPointAtLength(path.getTotalLength()/2).matrixTransform(path.getScreenCTM());x=point.x;y=point.y}
+  const left=Math.max(6,Math.min(frame.width-tip.offsetWidth-6,x-frame.left+12));
+  let top=y-frame.top-tip.offsetHeight-12;
+  if(top<bounds.top-frame.top+5)top=y-frame.top+15;
+  top=Math.max(bounds.top-frame.top+5,Math.min(bounds.bottom-frame.top-tip.offsetHeight-5,top));
+  tip.style.left=left+'px';tip.style.top=top+'px';
+ }
+ for(const record of tips){
+  const path=map.querySelector(record[0]);if(!path)continue;
+  path.classList.add('route-tip-target');path.setAttribute('data-route-tip','');path.setAttribute('role','button');path.setAttribute('tabindex','0');path.setAttribute('aria-label',record[1]+': '+record[2]);
+  path.addEventListener('pointerenter',e=>{if(!pinned&&e.pointerType!=='touch')showTip(path,record,e)});
+  path.addEventListener('pointerleave',()=>{if(!pinned&&shown===path)hideTip()});
+  path.addEventListener('focus',()=>{if(!pinned)showTip(path,record)});
+  path.addEventListener('blur',()=>{if(shown===path)hideTip()});
+  path.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(pinned===path){hideTip();return}pinned=path;showTip(path,record,e)});
+  path.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(pinned===path)hideTip();else{pinned=path;showTip(path,record)}}else if(e.key==='Escape')hideTip()});
+ }
+ document.addEventListener('pointerdown',e=>{if(!e.target.closest('.route-tip-target'))hideTip()});
+ // Keep the selected route highlighted without removing its interaction class.
  const initial=map.getAttribute('viewBox').split(/\s+/).map(Number);let view=initial.slice(),drag=null;
- const draw=()=>map.setAttribute('viewBox',view.join(' '));
+ const draw=()=>{hideTip();map.setAttribute('viewBox',view.join(' '))};
  function zoom(f){const [x,y,w,h]=view,next=Math.max(initial[2]/4,Math.min(initial[2],w*f)),nh=next*initial[3]/initial[2];view=[x+(w-next)/2,y+(h-nh)/2,next,nh];draw()}
  for(const [label,fn] of [['＋',()=>zoom(.7)],['−',()=>zoom(1/.7)],['Restablecer',()=>{view=initial.slice();draw()}]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',label==='＋'?'Acercar mapa':label==='−'?'Alejar mapa':'Restablecer mapa');b.onclick=fn;bar.append(b)}
  map.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('a,[role="button"]'))return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,view:view.slice()};map.setPointerCapture(e.pointerId)});
