@@ -19,8 +19,9 @@
    const meta=elt('div');meta.className='news-meta';
    const tag=elt('span',city.toUpperCase());tag.className='sector-tag';tag.dataset.sector=city;meta.append(tag);
    const type=elt('span',info.cached?'Titular guardado':'Titular automático');type.className='news-type';meta.append(type);
+   const published=elt('time',date(a.published));published.className='news-date';published.dateTime=a.published;meta.append(published);
    const h=elt('h3'),link=elt('a',a.title);link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';h.append(link);
-   const source=elt('small',a.source+' · '+date(a.published));card.append(meta,h,source);
+   const source=elt('small',a.source);card.append(meta,h,source);
    if(info.cached&&info.fetched_at){const note=elt('small','Recuperado de la consulta del '+date(info.fetched_at));note.className='cache-note';card.append(note)}
    return card;
  }
