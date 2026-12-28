@@ -70,7 +70,7 @@
  .incident-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}.incident-top h3{margin:0;font-size:18px}
  .incident-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.incident-tools button{font-size:14px;padding:7px 11px}.incident-tools button[data-kind="closed"]{border-color:#b74b4a}.incident-tools button[data-kind="restricted"]{border-color:#bc781b}
  .incident-tools button[aria-pressed="true"]{background:#164b4e;color:#fff}.incident-list{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px}.incident-list button{flex:0 0 auto;text-align:left;border-radius:9px;font-size:14px;display:grid;gap:3px;border-left:5px solid #c17923}.incident-list button[data-kind="closed"]{border-left-color:#b73137}.incident-list button small{font-size:12px;color:inherit;font-weight:500}
- .incident-info{margin-top:8px;background:#f1f6f4;border-radius:9px;padding:12px 15px}.incident-info strong{display:block}.incident-info p{margin:5px 0 8px}
+ .incident-info{margin-top:8px;background:#f1f6f4;border-radius:9px;padding:12px 15px}.incident-info .incident-source{font-size:13px;font-weight:500;color:#48636a}.incident-info strong{display:block}.incident-info p{margin:5px 0 8px}
  .regional-map-tools{display:flex;justify-content:flex-end;gap:5px;padding:8px;background:#eaf2ef}.regional-map-tools button{padding:5px 12px;border-radius:7px;font-size:14px}
  .regional-layout figure svg{touch-action:none;cursor:grab;user-select:none}.regional-layout figure svg:active{cursor:grabbing}
  .road-alert-pin{cursor:pointer}.road-alert-pin:focus-visible{outline:3px solid #18484b}.road-alert-pin text{stroke:none;fill:white;font-size:14px;font-weight:800;text-anchor:middle}
@@ -87,7 +87,7 @@
   const head=document.createElement('strong');head.textContent=r.town+' · '+r.title;
   const state=document.createElement('small');state.textContent=(r.kind==='closed'?'Interrupción reportada':'Restricción reportada')+' · '+r.where+' · '+r.date;
   const p=document.createElement('p');p.textContent=r.detail;
-  const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.textContent='Consultar fuente · '+r.source;info.append(head,state,p,a);
+  const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.textContent='Ver reporte';a.title=r.source;a.setAttribute('aria-label','Ver reporte de '+r.source);a.className='incident-source';info.append(head,state,p,a);
   list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===active)));
  }
  const svgNs='http://www.w3.org/2000/svg';
