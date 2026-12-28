@@ -12,9 +12,9 @@ def get(url):
     with urlopen(Request(url,headers={"User-Agent":"PlayasArequipa/1.0 (public information)"}),timeout=20) as r:
         return r.read(4_000_000)
 def weather(lat, lon):
-    q=urlencode({"latitude":lat,"longitude":lon,"daily":"temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum","timezone":"America/Lima","forecast_days":7})
+    q=urlencode({"latitude":lat,"longitude":lon,"daily":"temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,weather_code","timezone":"America/Lima","forecast_days":7})
     d=json.loads(get("https://api.open-meteo.com/v1/forecast?"+q))["daily"]
-    return [{"date":date,"max":d["temperature_2m_max"][i],"min":d["temperature_2m_min"][i],"chance":d["precipitation_probability_max"][i],"rain":d["precipitation_sum"][i]} for i,date in enumerate(d["time"])]
+    return [{"date":date,"max":d["temperature_2m_max"][i],"min":d["temperature_2m_min"][i],"chance":d["precipitation_probability_max"][i],"rain":d["precipitation_sum"][i],"code":d["weather_code"][i]} for i,date in enumerate(d["time"])]
 def news(city):
     query=f'{city} Perú (huaicos OR lluvia OR carretera OR playas OR dengue) when:7d'
     q=urlencode({"q":query,"hl":"es-419","gl":"PE","ceid":"PE:es-419"})
@@ -29,6 +29,8 @@ def news(city):
         if published.tzinfo is None: published=published.replace(tzinfo=timezone.utc)
         if not NOW-timedelta(days=7)<=published<=NOW+timedelta(hours=1): continue
         if not title or urlparse(link).scheme!="https" or title.casefold() in seen: continue
+        if source.casefold() in {"facebook","instagram","tiktok","youtube","x","twitter"}: continue
+        if len(title)>240: continue
         seen.add(title.casefold()); result.append({"title":title,"url":link,"source":source,"published":published.isoformat()})
     return sorted(result,key=lambda x:x["published"],reverse=True)[:8]
 def fetch():
