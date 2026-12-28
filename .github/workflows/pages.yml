@@ -22,8 +22,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Recuperar últimas noticias disponibles
+        uses: actions/cache/restore@v4
+        with:
+          path: .state/last-good.json
+          key: playas-news-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            playas-news-v1-
       - name: Recopilar pronóstico y titulares
         run: python3 scripts/update_data.py
+      - name: Guardar respaldo de noticias
+        uses: actions/cache/save@v4
+        with:
+          path: .state/last-good.json
+          key: playas-news-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

@@ -4,7 +4,8 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
 from pathlib import Path
-import json, xml.etree.ElementTree as ET
+import json, time, xml.etree.ElementTree as ET
+from urllib.error import HTTPError, URLError
 
 SECTORS = {"Camaná":(-16.62,-72.71),"Mollendo":(-17.02,-72.01),"Ilo":(-17.64,-71.34)}
 NOW = datetime.now(timezone.utc)
@@ -33,16 +34,42 @@ def news(city):
         if len(title)>240: continue
         seen.add(title.casefold()); result.append({"title":title,"url":link,"source":source,"published":published.isoformat()})
     return sorted(result,key=lambda x:x["published"],reverse=True)[:8]
+def load_state():
+    for path in (Path(".state/last-good.json"), Path("scripts/news-seed.json")):
+        try:
+            return json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+    return {}
+
 def fetch():
+    state=load_state()
     data={"attempted_at":NOW.isoformat(),"sectors":{}}
     for city,(lat,lon) in SECTORS.items():
         entry={}
-        for key,call in [("weather",lambda:weather(lat,lon)),("news",lambda:news(city))]:
-            try: entry[key]={"ok":True,"items":call()}
-            except Exception as e:
-                print(city,key,type(e).__name__,str(e)[:200])
-                entry[key]={"ok":False,"items":[]}
+        try:
+            entry["weather"]={"ok":True,"items":weather(lat,lon)}
+        except Exception as e:
+            print(city,"weather",type(e).__name__,str(e)[:200])
+            entry["weather"]={"ok":False,"items":[]}
+        try:
+            try:
+                items=news(city)
+            except (HTTPError, URLError, TimeoutError) as e:
+                if isinstance(e, HTTPError) and e.code not in (429,500,502,503,504): raise
+                time.sleep(3)
+                items=news(city)
+            fetched=NOW.isoformat()
+            state[city]={"items":items,"fetched_at":fetched}
+            entry["news"]={"ok":True,"cached":False,"items":items,"fetched_at":fetched}
+        except Exception as e:
+            cached=state.get(city,{})
+            print(city,"news",type(e).__name__,str(e)[:200])
+            entry["news"]={"ok":False,"cached":bool(cached.get("items")),"items":cached.get("items",[]),"fetched_at":cached.get("fetched_at")}
         data["sectors"][city]=entry
+    Path(".state").mkdir(exist_ok=True)
+    Path(".state/last-good.json").write_text(json.dumps(state,ensure_ascii=False,indent=2))
     return data
+
 if __name__=="__main__":
     Path("public/data.json").write_text(json.dumps(fetch(),ensure_ascii=False,indent=2))
