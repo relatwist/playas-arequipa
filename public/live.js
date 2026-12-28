@@ -60,8 +60,8 @@
  const records=[
  {key:'atico',town:'Ático – Ocoña',kind:'closed',title:'Interrupción en la Panamericana Sur',where:'PE-1S · tramo Ático–Ocoña',date:'28 dic 2026',detail:'El cierre sigue reportado por el ministro de Transportes. No se ha confirmado la reapertura.',url:'https://www.exitosanoticias.pe/exitosa-peru/huaico-bloquea-tramo-via-ocona-atico-arequipa-transito-vehicular-peatonal-esta-restringido-alerta-mtc-n191291',source:'Exitosa / MTC',target:'aticoMap'},
  {key:'chala',town:'Chala',kind:'closed',title:'Huaico en Las Muñequitas',where:'PE-1S · km 620',date:'28 dic 2026 · 8:35 a. m.',detail:'Corte de la carretera reportado. No se ha confirmado la reapertura.',url:'https://diariocorreo.pe/edicion/arequipa/otro-huaico-destruye-tramo-de-la-panamericana-sur-en-chala-en-arequipa-y-bloquea-transito-video-noticia/',source:'Diario Correo'},
- {key:'camana809',town:'Camaná',kind:'restricted',title:'Activación de quebrada',where:'PE-1S · km 809 · Mariscal Cáceres',date:'26 dic 2026 · 4:17 p. m.',detail:'Registro SIGEA-261226-03: tránsito restringido en sentido sur–norte por activación de quebradas. Último registro disponible; sin confirmación en tiempo real.',url:official,source:'SUTRAN · registro mostrado en captura',xy:[117,119]},
- {key:'matarani',town:'Mollendo',kind:'closed',title:'Derrumbes en el acceso a Matarani',where:'Bajada de Guerreros / vía Arequipa–Matarani',date:'28 dic 2026',detail:'Cierre preventivo de la bajada de Guerreros y restricciones en la vía a Matarani reportados. No se ha confirmado reapertura total.',url:routes[0].src,source:'Yo Soy Independiente',xy:routes[0].pin},
+ {key:'camana809',town:'Camaná',kind:'restricted',title:'Activación de quebrada',where:'PE-1S · km 809 · Mariscal Cáceres',date:'26 dic 2026 · 4:17 p. m.',detail:'Registro SIGEA-261226-03: tránsito restringido en sentido sur–norte por activación de quebradas. SUTRAN también fue citado el 28 dic por un huaico entre los km 832 y 838, en José María Quimper. El estado actual de ambos sectores requiere confirmación.',url:official,source:'SUTRAN · registro mostrado en captura',secondaryUrl:'https://elbuho.pe/2026/12/panamericana-sur-en-arequipa-con-8-puntos-criticos-puentes-colapsados-derrumbes-y-huaicos-bloquean-la-via/',xy:[117,119]},
+ {key:'matarani',town:'Mollendo',kind:'restricted',title:'Derrumbes en el acceso a Matarani',where:'Bajada de Guerreros / vía Arequipa–Matarani',date:'27 dic · revisión 28 dic 2026',detail:'El 27 se reportó un cierre preventivo en Guerreros y restricciones hacia Matarani. El 28 el MTC mencionó la conexión hacia Matarani como parte de una alternativa regional, pero no confirma el estado de este sector. No se ha podido verificar un cierre vigente ni la normalización del tránsito.',url:routes[0].src,source:'Perú21',secondaryUrl:'https://hbanoticias.pe/ruta-alterna-por-cierre-de-la-panamericana-sur-anade-hasta-10-horas-de-viaje-segun-el-mtc/',xy:routes[0].pin},
  {key:'ilo',town:'Ilo',kind:'restricted',title:'Restricciones en la Costanera Norte',where:'Pacocha · km 224 y 227',date:'27 dic 2026',detail:'Restricciones asociadas a las quebradas La Gallina y Záparo. No se ha confirmado la reapertura total.',url:routes[2].src,source:'La Prensa Regional',xy:routes[2].pin}
  ];
  const style=document.createElement('style');
@@ -93,9 +93,9 @@
   selectRoute(routeFor[r.key]);
   active=r.key;info.hidden=false;info.replaceChildren();
   const head=document.createElement('strong');head.textContent=r.town+' · '+r.title;
-  const state=document.createElement('small');state.textContent=(r.key==='matarani'?'Cierre en un sector reportado':r.kind==='closed'?'Interrupción reportada':'Restricción reportada')+' · '+r.where+' · '+r.date;
+  const state=document.createElement('small');state.textContent=(r.key==='matarani'?'Estado actual por verificar':r.kind==='closed'?'Interrupción reportada':'Restricción reportada')+' · '+r.where+' · '+r.date;
   const p=document.createElement('p');p.textContent=r.detail;
-  const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.textContent='Ver reporte';a.title=r.source;a.setAttribute('aria-label','Ver reporte de '+r.source);a.className='incident-source';info.append(head,state,p,a);
+  const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.textContent='Ver reporte';a.title=r.source;a.setAttribute('aria-label','Ver reporte de '+r.source);a.className='incident-source';info.append(head,state,p,a);if(r.secondaryUrl){const b=document.createElement('a');b.href=r.secondaryUrl;b.target='_blank';b.rel='noopener';b.className='incident-source';b.textContent='Actualización 28 dic.';b.style.marginLeft='12px';info.append(b)}
   list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===active)));
  }
  const svgNs='http://www.w3.org/2000/svg';
@@ -116,12 +116,12 @@
  function render(){
   list.replaceChildren();for(const r of records){const visible=filter==='all'||r.kind===filter;const m=markers.get(r.key);if(m){if(m.classList.contains('road-alert-pin'))m.style.display=visible?'':'none';else m.style.opacity=visible?'1':'.42';}if(!visible)continue;
    const b=document.createElement('button');b.type='button';b.dataset.key=r.key;b.dataset.kind=r.kind;b.setAttribute('aria-pressed',String(active===r.key));b.textContent=r.town;
-   const small=document.createElement('small');small.textContent=r.key==='matarani'?'Cierre en un sector · reporte':r.kind==='closed'?'Interrumpido · reporte':'Restringido · reporte';b.append(small);b.onclick=()=>show(r);list.append(b)
+   const small=document.createElement('small');small.textContent=r.key==='matarani'?'Por verificar · precaución':r.kind==='closed'?'Interrumpido · reporte':'Restringido · reporte';b.append(small);b.onclick=()=>show(r);list.append(b)
   }
   buttons.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===filter)));
   if(active&&!records.some(r=>r.key===active&&(filter==='all'||r.kind===filter))){active=null;info.hidden=true}
  }
- for(const [key,label] of [['all','Todos'],['closed','Interrupciones'],['restricted','Restricciones']]){const b=document.createElement('button');b.type='button';b.dataset.kind=key;b.textContent=label+' · '+records.filter(r=>key==='all'||r.kind===key).length;b.onclick=()=>{filter=key;render()};buttons.append(b)}
+ for(const [key,label] of [['all','Todos'],['closed','Interrupciones'],['restricted','Precaución']]){const b=document.createElement('button');b.type='button';b.dataset.kind=key;b.textContent=label+' · '+records.filter(r=>key==='all'||r.kind===key).length;b.onclick=()=>{filter=key;render()};buttons.append(b)}
  render();
  // Pan and zoom on the local map, without changing geographic accuracy.
  const figure=map.parentElement,bar=document.createElement('div');bar.className='regional-map-tools';bar.setAttribute('aria-label','Controles del mapa local');figure.insertBefore(bar,map);
@@ -129,8 +129,8 @@
  map.querySelector('#aticoMap path[stroke=transparent]')?.setAttribute('pointer-events','none');
  const tips=[
   ['#trunk','Arequipa · acceso común','Precaución por lluvias. Comprueba el tránsito antes de salir.','caution'],
-  ['#r1','Arequipa – Camaná','Precaución por lluvias y posibles desprendimientos. Paso hasta las playas sin confirmar.','caution'],
-  ['#r0','Arequipa – Mollendo','Cierre reportado en la bajada de Guerreros y restricciones hacia Matarani. Reapertura sin confirmar.','closed'],
+  ['#r1','Arequipa – Camaná','Lluvias y huaico reportado en km 832–838 (José María Quimper). Paso hasta las playas sin confirmar.','caution'],
+  ['#r0','Arequipa – Mollendo','Derrumbes y cierre preventivo reportados el 27 dic. Estado actual sin confirmar; consulta SUTRAN.','caution'],
   ['#r2','Mollendo – Ilo','Restricciones reportadas en Pacocha, km 224 y 227 de la Costanera Norte.','caution'],
   ['#inland','Arequipa – Moquegua – Ilo','Tránsito de todo el recorrido sin confirmar. Precaución por el tiempo.','caution'],
   ['#aticoMap path[d^="M142 128 L125"]','Camaná – Ocoña','Precaución: quebrada activada en el km 809. Restricción reportada por SUTRAN.','caution'],
