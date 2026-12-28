@@ -14,10 +14,19 @@ WEATHER_SEED = json.loads('{"Camaná":{"items":[{"date":"2026-12-28","max":25.5,
 def get(url):
     with urlopen(Request(url,headers={"User-Agent":"PlayasArequipa/1.0 (public information)"}),timeout=20) as r:
         return r.read(4_000_000)
-def weather(lat, lon):
-    q=urlencode({"latitude":lat,"longitude":lon,"daily":"temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,weather_code","timezone":"America/Lima","forecast_days":7})
-    d=json.loads(get("https://api.open-meteo.com/v1/forecast?"+q))["daily"]
-    return [{"date":date,"max":d["temperature_2m_max"][i],"min":d["temperature_2m_min"][i],"chance":d["precipitation_probability_max"][i],"rain":d["precipitation_sum"][i],"code":d["weather_code"][i]} for i,date in enumerate(d["time"])]
+def weather_all():
+    q=urlencode({"latitude":",".join(str(coords[0]) for coords in SECTORS.values()),"longitude":",".join(str(coords[1]) for coords in SECTORS.values()),"daily":"temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,weather_code","timezone":"America/Lima","forecast_days":7})
+    result=json.loads(get("https://api.open-meteo.com/v1/forecast?"+q))
+    if not isinstance(result,list) or len(result)!=len(SECTORS):
+        raise ValueError("Unexpected multi-location forecast")
+    forecasts={}
+    for city, response in zip(SECTORS,result):
+        try:
+            d=response["daily"]
+            forecasts[city]=[{"date":date,"max":d["temperature_2m_max"][i],"min":d["temperature_2m_min"][i],"chance":d["precipitation_probability_max"][i],"rain":d["precipitation_sum"][i],"code":d["weather_code"][i]} for i,date in enumerate(d["time"])]
+        except (KeyError,TypeError,IndexError):
+            continue
+    return forecasts
 def news(city):
     query=f'{city} Perú (huaicos OR lluvia OR carretera OR playas OR dengue) when:7d'
     q=urlencode({"q":query,"hl":"es-419","gl":"PE","ceid":"PE:es-419"})
@@ -49,10 +58,15 @@ def fetch():
     data={"attempted_at":NOW.isoformat(),"sectors":{}}
     weather_state={**WEATHER_SEED, **state.get("_weather", {})}
     local_date=(NOW-timedelta(hours=5)).date().isoformat()
-    for city,(lat,lon) in SECTORS.items():
+    try:
+        fresh_weather=weather_all()
+    except Exception as e:
+        print("Open-Meteo",type(e).__name__,str(e)[:200])
+        fresh_weather={}
+    for city in SECTORS:
         entry={}
         try:
-            items=weather(lat,lon)
+            items=fresh_weather.get(city,[])
             if not items:
                 raise ValueError("Empty forecast")
             weather_state[city]={"items":items,"fetched_at":NOW.isoformat()}
