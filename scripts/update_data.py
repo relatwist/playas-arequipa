@@ -9,6 +9,8 @@ from urllib.error import HTTPError, URLError
 
 SECTORS = {"Camaná":(-16.62,-72.71),"Mollendo":(-17.02,-72.01),"Ilo":(-17.64,-71.34),"Arequipa":(-16.409,-71.537)}
 NOW = datetime.now(timezone.utc)
+# Last successful forecast from the published 28 Dec 2026 snapshot.
+WEATHER_SEED = json.loads('{"Camaná":{"items":[{"date":"2026-12-28","max":25.5,"min":22.8,"chance":100,"rain":4.7,"code":53},{"date":"2026-12-29","max":26.0,"min":23.0,"chance":100,"rain":3.8,"code":53},{"date":"2026-12-30","max":25.6,"min":23.4,"chance":100,"rain":7.3,"code":53},{"date":"2026-12-31","max":26.1,"min":23.5,"chance":94,"rain":5.7,"code":53},{"date":"2027-01-01","max":27.4,"min":23.7,"chance":61,"rain":0.9,"code":51},{"date":"2027-01-02","max":27.0,"min":23.6,"chance":78,"rain":2.7,"code":53},{"date":"2027-01-03","max":26.3,"min":22.7,"chance":18,"rain":1.2,"code":51}],"fetched_at":"2026-12-28T23:06:19.476829+00:00"},"Mollendo":{"items":[{"date":"2026-12-28","max":24.2,"min":22.5,"chance":100,"rain":10.4,"code":55},{"date":"2026-12-29","max":25.0,"min":22.5,"chance":100,"rain":12.1,"code":80},{"date":"2026-12-30","max":25.7,"min":22.7,"chance":100,"rain":6.4,"code":55},{"date":"2026-12-31","max":25.5,"min":23.3,"chance":94,"rain":6.6,"code":53},{"date":"2027-01-01","max":26.3,"min":23.5,"chance":76,"rain":1.8,"code":51},{"date":"2027-01-02","max":26.3,"min":22.6,"chance":82,"rain":3.0,"code":51},{"date":"2027-01-03","max":26.3,"min":22.1,"chance":39,"rain":1.2,"code":51}],"fetched_at":"2026-12-28T23:06:19.476829+00:00"},"Ilo":{"items":[{"date":"2026-12-28","max":25.7,"min":23.8,"chance":80,"rain":2.4,"code":53},{"date":"2026-12-29","max":26.0,"min":23.9,"chance":46,"rain":3.6,"code":53},{"date":"2026-12-30","max":26.8,"min":24.1,"chance":49,"rain":0.2,"code":51},{"date":"2026-12-31","max":26.8,"min":24.3,"chance":22,"rain":0.6,"code":51},{"date":"2027-01-01","max":27.2,"min":24.4,"chance":10,"rain":0.0,"code":45},{"date":"2027-01-02","max":27.5,"min":24.1,"chance":8,"rain":0.0,"code":45},{"date":"2027-01-03","max":28.0,"min":23.7,"chance":6,"rain":0.0,"code":3}],"fetched_at":"2026-12-28T23:06:19.476829+00:00"},"Arequipa":{"items":[{"date":"2026-12-28","max":22.9,"min":12.9,"chance":14,"rain":0.0,"code":3},{"date":"2026-12-29","max":24.4,"min":13.7,"chance":91,"rain":1.1,"code":51},{"date":"2026-12-30","max":24.0,"min":12.7,"chance":55,"rain":3.4,"code":55},{"date":"2026-12-31","max":23.6,"min":10.6,"chance":55,"rain":2.6,"code":53},{"date":"2027-01-01","max":23.9,"min":12.7,"chance":37,"rain":0.6,"code":51},{"date":"2027-01-02","max":25.1,"min":13.4,"chance":20,"rain":0.0,"code":3},{"date":"2027-01-03","max":25.3,"min":13.7,"chance":20,"rain":0.0,"code":3}],"fetched_at":"2026-12-28T23:06:19.476829+00:00"}}')
 def get(url):
     with urlopen(Request(url,headers={"User-Agent":"PlayasArequipa/1.0 (public information)"}),timeout=20) as r:
         return r.read(4_000_000)
@@ -45,13 +47,21 @@ def load_state():
 def fetch():
     state=load_state()
     data={"attempted_at":NOW.isoformat(),"sectors":{}}
+    weather_state={**WEATHER_SEED, **state.get("_weather", {})}
+    local_date=(NOW-timedelta(hours=5)).date().isoformat()
     for city,(lat,lon) in SECTORS.items():
         entry={}
         try:
-            entry["weather"]={"ok":True,"items":weather(lat,lon)}
+            items=weather(lat,lon)
+            if not items:
+                raise ValueError("Empty forecast")
+            weather_state[city]={"items":items,"fetched_at":NOW.isoformat()}
+            entry["weather"]={"ok":True,"cached":False,**weather_state[city]}
         except Exception as e:
             print(city,"weather",type(e).__name__,str(e)[:200])
-            entry["weather"]={"ok":False,"items":[]}
+            cached=weather_state.get(city,{})
+            items=[item for item in cached.get("items",[]) if item.get("date","")>=local_date]
+            entry["weather"]={"ok":bool(items),"cached":bool(items),"items":items,"fetched_at":cached.get("fetched_at")}
         if city == "Arequipa":
             data["sectors"][city]=entry
             continue
@@ -70,6 +80,7 @@ def fetch():
             print(city,"news",type(e).__name__,str(e)[:200])
             entry["news"]={"ok":False,"cached":bool(cached.get("items")),"items":cached.get("items",[]),"fetched_at":cached.get("fetched_at")}
         data["sectors"][city]=entry
+    state["_weather"]=weather_state
     Path(".state").mkdir(exist_ok=True)
     Path(".state/last-good.json").write_text(json.dumps(state,ensure_ascii=False,indent=2))
     return data
