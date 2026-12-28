@@ -7,7 +7,7 @@ from pathlib import Path
 import json, time, xml.etree.ElementTree as ET
 from urllib.error import HTTPError, URLError
 
-SECTORS = {"Camaná":(-16.62,-72.71),"Mollendo":(-17.02,-72.01),"Ilo":(-17.64,-71.34)}
+SECTORS = {"Camaná":(-16.62,-72.71),"Mollendo":(-17.02,-72.01),"Ilo":(-17.64,-71.34),"Arequipa":(-16.409,-71.537)}
 NOW = datetime.now(timezone.utc)
 def get(url):
     with urlopen(Request(url,headers={"User-Agent":"PlayasArequipa/1.0 (public information)"}),timeout=20) as r:
@@ -52,6 +52,9 @@ def fetch():
         except Exception as e:
             print(city,"weather",type(e).__name__,str(e)[:200])
             entry["weather"]={"ok":False,"items":[]}
+        if city == "Arequipa":
+            data["sectors"][city]=entry
+            continue
         try:
             try:
                 items=news(city)
