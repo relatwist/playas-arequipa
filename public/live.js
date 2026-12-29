@@ -93,11 +93,11 @@
  const routeFor={atico:1,chala:1,camana809:1,ilo:2};
  const originalSelectRoute=selectRoute;
  selectRoute=function(i){
-  if(active&&(routeFor[active]!==i||(active==='ilo'&&iloWay!=='Mollendo, Perú'))){active=null;info.hidden=true;list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'))}
+  if(active&&(routeFor[active]!==i||(active==='ilo'&&iloWay.startsWith('Moquegua')))){active=null;info.hidden=true;list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'))}
   originalSelectRoute(i);map.querySelectorAll('[data-route-tip]').forEach(p=>p.classList.add('route-tip-target'));
  };
  function show(r){
-  if(r.key==='ilo')iloWay='Mollendo, Perú';
+  if(r.key==='ilo'&&iloWay.startsWith('Moquegua'))iloWay=routes[2].way;
   selectRoute(routeFor[r.key]);
   active=r.key;info.hidden=false;info.replaceChildren();
   const head=document.createElement('strong');head.textContent=r.town+' · '+r.title;
@@ -139,8 +139,11 @@
   ['#trunk','Arequipa · acceso común','Precaución por lluvias. Comprueba el tránsito antes de salir.','caution'],
   ['#r1','Arequipa – Camaná','Lluvias y huaico reportado en km 832–838 (José María Quimper). Paso hasta las playas sin confirmar.','caution'],
   ['#r0','Arequipa – Mollendo','Precaución por posibles lluvias y neblina. Sin cierre vigente identificado al 29 dic.; tránsito normal no verificado. Consulta SUTRAN.','caution'],
-  ['#r2','Mollendo – Ilo','Restricciones reportadas en Pacocha, km 224 y 227 de la Costanera Norte.','caution'],
-  ['#inland','Arequipa – Moquegua – Ilo','Tránsito de todo el recorrido sin confirmar. Precaución por el tiempo.','caution'],
+  ['#r2','Mollendo – Punta de Bombón','Costanera alternativa hacia Ilo, no es el acceso principal desde Arequipa. Estado por confirmar.','caution'],
+  ['#inland','Arequipa – El Fiscal','Panamericana Sur (PE-1S), acceso principal hacia Ilo. Tránsito sin confirmar.','caution'],
+  ['#fiscal','El Fiscal – Cocachacra – Punta de Bombón','Ruta principal hacia Ilo por el valle de Tambo, sin pasar por Mollendo. Tránsito sin confirmar.','caution'],
+  ['#iloCoast','Punta de Bombón – Ilo','Costanera compartida: restricciones reportadas en Pacocha, km 224 y 227. Consulta SUTRAN.','caution'],
+  ['#moquegua','El Fiscal – Moquegua – Ilo','Alternativa interior; tránsito sin confirmar.','caution'],
   ['#aticoMap path[d^="M142 128 L125"]','Camaná – Ocoña','Precaución: quebrada activada en el km 809. Restricción reportada por SUTRAN.','caution'],
   ['#aticoMap path[d^="M87 98 L71"]','Ocoña – Ático','Interrupción reportada por huaicos y daños en la carretera.','closed'],
   ['a[href="#noticia-chala"] path','Ático – Chala','Corte reportado en Las Muñequitas, km 620. Sin reapertura confirmada.','closed']
