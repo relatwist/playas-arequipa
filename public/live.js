@@ -2,7 +2,7 @@
  const $=id=>document.getElementById(id);
  const elt=(tag,txt)=>{const node=document.createElement(tag);if(txt!==undefined)node.textContent=txt;return node};
  const date=s=>new Date(s).toLocaleString('es-PE',{timeZone:'America/Lima',dateStyle:'medium',timeStyle:'short'});
- let selected='Todas', limit=12;
+ let selected='Todas', limit=12, lastData=null, loading=false, lastCheck=0;
  const feed=$('live-news'), editorial=Array.from(feed.querySelectorAll('article[data-editorial]'));
  function applyFilter(){
    const cards=Array.from(feed.querySelectorAll('article')), matches=cards.filter(a=>selected==='Todas'||a.dataset.sector===selected);
@@ -37,18 +37,26 @@
    $('news-source-note').textContent=failures.length?'La fuente automática no respondió en: '+failures.join(', ')+'. Los titulares guardados mantienen su fecha de publicación.':'Titulares recopilados automáticamente y reportes editoriales. Consulta la fuente original.';
    applyFilter();
  }
- async function load(){
+ const status=$('live-status');
+ const refresh=elt('button','Actualizar');refresh.type='button';refresh.style.cssText='font-size:13px;padding:5px 10px;margin:4px 8px;border-radius:8px';status.after(refresh);
+ async function load(force=false){
+   if(loading||(!force&&Date.now()-lastCheck<20000))return;
+   loading=true;lastCheck=Date.now();refresh.disabled=true;refresh.textContent='Consultando…';
    try{
-     const res=await fetch('data.json',{cache:'no-store'});if(!res.ok)throw Error('Sin datos');
-     const d=await res.json(),stale=Date.now()-Date.parse(d.attempted_at)>2*3600000;
-     $('live-status').textContent=(stale?'Datos posiblemente desactualizados. ':'')+'Última consulta automática: '+date(d.attempted_at)+' (Perú).';
-     setLiveForecasts(d);renderNews(d);
+     const res=await fetch('data.json?t='+Math.floor(Date.now()/60000)+(force?'&r='+Date.now():''),{cache:'no-store'});if(!res.ok)throw Error('Sin datos');
+     const d=await res.json();if(!d?.sectors||!Number.isFinite(Date.parse(d.attempted_at)))throw Error('Datos inválidos');
+     lastData=d;const stale=Date.now()-Date.parse(d.attempted_at)>60*60000;
+     status.textContent=(stale?'Actualización de GitHub demorada. ':'')+'Última ejecución automática: '+date(d.attempted_at)+' (Perú).';
+     setLiveForecasts(d);renderNews(d);document.dispatchEvent(new CustomEvent('coast-data',{detail:d}));
    }catch(e){
-     $('live-status').textContent='Datos automáticos no disponibles. Consulta los enlaces oficiales.';
-     setLiveForecasts(null);renderNews(null);
-   }
+     status.textContent=lastData?'No se pudo conectar. Última ejecución: '+date(lastData.attempted_at)+' (Perú).':'Datos automáticos no disponibles. Consulta los enlaces oficiales.';
+     if(!lastData){setLiveForecasts(null);renderNews(null)}
+   }finally{loading=false;refresh.disabled=false;refresh.textContent='Actualizar'}
  }
- applyFilter();load();setInterval(load,30*60*1000);
+ refresh.addEventListener('click',()=>load(true));
+ applyFilter();load();setInterval(()=>{if(!document.hidden)load()},5*60*1000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+ window.addEventListener('pageshow',()=>load());window.addEventListener('online',()=>load(true));
 })();
 
 /* Reported incidents: dated reference records, not a live SUTRAN feed. */
@@ -72,13 +80,14 @@
  .incident-tools button[aria-pressed="true"]{background:#164b4e;color:#fff}.incident-list{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px}.incident-list button{flex:0 0 auto;text-align:left;border-radius:9px;font-size:14px;display:grid;gap:3px;border-left:5px solid #c17923}.incident-list button[data-kind="closed"]{border-left-color:#b73137}.incident-list button small{font-size:12px;color:inherit;font-weight:500}
  .incident-info{margin-top:8px;background:#f1f6f4;border-radius:9px;padding:12px 15px}.incident-info .incident-source{font-size:13px;font-weight:500;color:#48636a}.incident-info strong{display:block}.incident-info p{margin:5px 0 8px}
  .regional-map-tools{display:flex;justify-content:flex-end;gap:5px;padding:8px;background:#eaf2ef}.regional-map-tools button{padding:5px 12px;border-radius:7px;font-size:14px}
- .regional-layout figure svg{touch-action:none;cursor:grab;user-select:none}.regional-layout figure svg:active{cursor:grabbing}
+ .regional-layout figure svg{touch-action:pan-y;cursor:default;user-select:none}.regional-layout figure svg.is-zoomed{touch-action:none;cursor:grab}.regional-layout figure svg.is-zoomed:active{cursor:grabbing}
+ @media(max-width:720px){.incident-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}.incident-list button{min-width:0;white-space:normal;padding:8px 9px}.incident-list button small{line-height:1.2}.incident-panel{padding:12px}.regional-layout figure svg{display:block;width:100%;height:auto;aspect-ratio:696/486}}
  .road-alert-pin{cursor:pointer}.road-alert-pin:focus-visible{outline:3px solid #18484b}.road-alert-pin text{stroke:none;fill:white;font-size:14px;font-weight:800;text-anchor:middle}
  `;
  document.head.append(style);
  const panel=document.createElement('section');panel.className='incident-panel';
  panel.setAttribute('aria-label','Reportes viales');
- panel.innerHTML='<div class="incident-top"><h3>Alertas viales registradas</h3><a href="'+official+'" target="_blank" rel="noopener">Mapa oficial SUTRAN ↗</a></div><small>Reportes fechados, no sincronizados con SUTRAN. Los filtros afectan las fichas y sus marcadores, no el trazado de vías. Ubicaciones aproximadas; confirma el paso antes de viajar.</small><div class="incident-tools" aria-label="Filtrar alertas"></div><div class="incident-list"></div><div class="incident-info" hidden aria-live="polite"></div>';
+ panel.innerHTML='<div class="incident-top"><h3>Alertas viales registradas</h3><a href="'+official+'" target="_blank" rel="noopener">Mapa oficial SUTRAN ↗</a></div><small>Revisión vial manual: 28 dic. · Estos reportes no se sincronizan con SUTRAN. Confirma el estado vigente en el mapa oficial antes de viajar.</small><div class="incident-tools" aria-label="Filtrar alertas"></div><div class="incident-list"></div><div class="incident-info" hidden aria-live="polite"></div>';
  region.querySelector('#localities').after(panel);
  const buttons=panel.querySelector('.incident-tools'),list=panel.querySelector('.incident-list'),info=panel.querySelector('.incident-info');
  let filter='all',active=null;
@@ -168,10 +177,28 @@
  document.addEventListener('pointerdown',e=>{if(!e.target.closest('.route-tip-target'))hideTip()});
  // Keep the selected route highlighted without removing its interaction class.
  const initial=map.getAttribute('viewBox').split(/\s+/).map(Number);let view=initial.slice(),drag=null;
- const draw=()=>{hideTip();map.setAttribute('viewBox',view.join(' '))};
- function zoom(f){const [x,y,w,h]=view,next=Math.max(initial[2]/4,Math.min(initial[2],w*f)),nh=next*initial[3]/initial[2];view=[x+(w-next)/2,y+(h-nh)/2,next,nh];draw()}
+ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+ const draw=()=>{hideTip();view[0]=clamp(view[0],initial[0],initial[0]+initial[2]-view[2]);view[1]=clamp(view[1],initial[1],initial[1]+initial[3]-view[3]);map.setAttribute('viewBox',view.join(' '));map.classList.toggle('is-zoomed',view[2]<initial[2]-0.01)};
+ function zoom(f){const [x,y,w,h]=view,next=Math.max(initial[2]/4,Math.min(initial[2],w*f)),nh=next*initial[3]/initial[2];view=next>=initial[2]-0.01?initial.slice():[x+(w-next)/2,y+(h-nh)/2,next,nh];draw()}
  for(const [label,fn] of [['＋',()=>zoom(.7)],['−',()=>zoom(1/.7)],['Restablecer',()=>{view=initial.slice();draw()}]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',label==='＋'?'Acercar mapa':label==='−'?'Alejar mapa':'Restablecer mapa');b.onclick=fn;bar.append(b)}
- map.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('a,[role="button"]'))return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,view:view.slice()};map.setPointerCapture(e.pointerId)});
+ map.addEventListener('pointerdown',e=>{if(e.button!==0||!map.classList.contains('is-zoomed')||e.target.closest('a,[role="button"]'))return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,view:view.slice()};map.setPointerCapture(e.pointerId)});
  map.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const scale=map.getScreenCTM()?.a||1;view[0]=drag.view[0]-(e.clientX-drag.x)/scale;view[1]=drag.view[1]-(e.clientY-drag.y)/scale;draw()});
- for(const evt of ['pointerup','pointercancel'])map.addEventListener(evt,()=>{drag=null});
+ for(const evt of ['pointerup','pointercancel','lostpointercapture'])map.addEventListener(evt,()=>{drag=null});
+ // Road-related headlines update independently of the manually reviewed road statuses.
+ const recent=document.createElement('details');recent.style.cssText='margin-top:12px;border-top:1px solid #d5dfda;padding-top:9px';
+ const heading=document.createElement('summary');heading.textContent='Noticias viales recientes';recent.append(heading);
+ const recentBody=document.createElement('div');recentBody.style.cssText='display:grid;gap:8px;margin-top:8px;font-size:14px';recentBody.textContent='Esperando la consulta automática…';recent.append(recentBody);panel.append(recent);
+ document.addEventListener('coast-data',e=>{
+   const data=e.detail;const items=[];
+   for(const city of ['Camaná','Mollendo','Ilo'])for(const item of data.sectors?.[city]?.news?.items||[]){
+     if(!/huaico|huayco|carretera|tr[aá]nsito|v[ií]a|derrumbe|bloqueo|quebrada|panamericana|reapertura|deslizamiento/i.test(item.title))continue;
+     if(!items.some(x=>x.url===item.url))items.push({...item,city});
+   }
+   recentBody.replaceChildren();const note=document.createElement('small');note.textContent='Titulares automáticos; no confirman por sí solos el estado actual de la carretera.';recentBody.append(note);
+   for(const item of items.sort((a,b)=>String(b.published).localeCompare(String(a.published))).slice(0,6)){
+     let url;try{url=new URL(item.url);if(url.protocol!=='https:')continue}catch{continue}
+     const line=document.createElement('div'),a=document.createElement('a'),meta=document.createElement('small');a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=item.title;meta.textContent=item.city+' · '+new Date(item.published).toLocaleString('es-PE',{timeZone:'America/Lima',dateStyle:'medium',timeStyle:'short'});meta.style.display='block';line.append(meta,a);recentBody.append(line)
+   }
+   if(recentBody.children.length===1){const msg=document.createElement('small');msg.textContent='No hay titulares viales disponibles en la última consulta.';recentBody.append(msg)}
+ });
 })();
