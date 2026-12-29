@@ -145,13 +145,14 @@
   ['#aticoMap path[d^="M87 98 L71"]','Ocoña – Ático','Interrupción reportada por huaicos y daños en la carretera.','closed'],
   ['a[href="#noticia-chala"] path','Ático – Chala','Corte reportado en Las Muñequitas, km 620. Sin reapertura confirmada.','closed']
  ];
+ for(const path of map.querySelectorAll('.secondary-hit'))tips.push(['#'+path.id,path.dataset.secondaryName,path.dataset.secondaryInfo+' Estado vial sin verificar; consulta SUTRAN antes de usarla.','secondary']);
  const tip=document.createElement('div');tip.className='route-hover-tip';tip.id='route-hover-tip';tip.setAttribute('role','tooltip');tip.hidden=true;
  figure.style.position='relative';figure.append(tip);
- const tipCss=document.createElement('style');tipCss.textContent='.route-hover-tip{position:absolute;z-index:4;pointer-events:none;width:max-content;max-width:min(245px,calc(100% - 12px));padding:9px 11px;border-radius:8px;background:#fff;box-shadow:0 5px 18px #243f4040;border:1px solid #c5d4ce;border-left:4px solid #b96b0d;color:#173e43;font-size:12px;line-height:1.35}.route-hover-tip[data-kind=closed]{border-left-color:#bb2934}.route-hover-tip strong{display:block;font-size:13px;margin-bottom:3px}.route-tip-target{cursor:pointer!important}.route-tip-target:focus-visible{outline:none;filter:drop-shadow(0 0 3px #174d50)}';document.head.append(tipCss);
+ const tipCss=document.createElement('style');tipCss.textContent='.route-hover-tip{position:absolute;z-index:4;pointer-events:none;width:max-content;max-width:min(245px,calc(100% - 12px));padding:9px 11px;border-radius:8px;background:#fff;box-shadow:0 5px 18px #243f4040;border:1px solid #c5d4ce;border-left:4px solid #b96b0d;color:#173e43;font-size:12px;line-height:1.35}.route-hover-tip[data-kind=closed]{border-left-color:#bb2934}.route-hover-tip[data-kind=secondary]{border-left-color:#929e9a}.route-hover-tip strong{display:block;font-size:13px;margin-bottom:3px}.route-tip-target{cursor:pointer!important}.route-tip-target:focus-visible{outline:none;filter:drop-shadow(0 0 3px #174d50)}';document.head.append(tipCss);
  let pinned=null,shown=null;
- function hideTip(){tip.hidden=true;shown=null;pinned=null}
+ function hideTip(){tip.hidden=true;shown=null;pinned=null;map.querySelectorAll('.secondary-link.is-pinned').forEach(g=>g.classList.remove('is-pinned'))}
  function showTip(path,record,e){
-  shown=path;tip.dataset.kind=record[3];tip.replaceChildren();
+  map.querySelectorAll('.secondary-link.is-pinned').forEach(g=>g.classList.remove('is-pinned'));if(pinned===path)path.closest('.secondary-link')?.classList.add('is-pinned');shown=path;tip.dataset.kind=record[3];tip.replaceChildren();
   const name=document.createElement('strong');name.textContent=record[1];const msg=document.createElement('span');msg.textContent=record[2];tip.append(name,msg);tip.hidden=false;
   const frame=figure.getBoundingClientRect(),bounds=map.getBoundingClientRect();
   let x,y;
