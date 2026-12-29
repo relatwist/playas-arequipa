@@ -2,6 +2,7 @@
  const $=id=>document.getElementById(id);
  const elt=(tag,txt)=>{const node=document.createElement(tag);if(txt!==undefined)node.textContent=txt;return node};
  const date=s=>new Date(s).toLocaleString('es-PE',{timeZone:'America/Lima',dateStyle:'medium',timeStyle:'short'});
+ const statusDate=s=>{const d=new Date(s);return d.toLocaleDateString('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',year:'2-digit'})+' · '+d.toLocaleTimeString('es-PE',{timeZone:'America/Lima',hour:'2-digit',minute:'2-digit',hour12:false})};
  let selected='Todas', limit=12, lastData=null, loading=false, lastCheck=0;
  const feed=$('live-news'), editorial=Array.from(feed.querySelectorAll('article[data-editorial]'));
  function applyFilter(){
@@ -34,24 +35,24 @@
    }
    cards.sort((a,b)=> (b.dataset.published||'').localeCompare(a.dataset.published||''));
    feed.replaceChildren(...cards);
-   $('news-source-note').textContent=failures.length?'La fuente automática no respondió en: '+failures.join(', ')+'. Los titulares guardados mantienen su fecha de publicación.':'Titulares recopilados automáticamente y reportes editoriales. Consulta la fuente original.';
+   $('news-source-note').textContent=failures.length?'La fuente automática no respondió en: '+failures.join(', ')+'. Los titulares guardados mantienen su fecha de publicación.':'';
    applyFilter();
  }
  const status=$('live-status');
- const refresh=elt('button','Actualizar');refresh.type='button';refresh.style.cssText='font-size:13px;padding:5px 10px;margin:4px 8px;border-radius:8px';status.after(refresh);
+ const refresh=elt('button','↻');refresh.type='button';refresh.className='news-refresh';refresh.title='Actualizar noticias';refresh.setAttribute('aria-label','Actualizar noticias');status.after(refresh);
  async function load(force=false){
    if(loading||(!force&&Date.now()-lastCheck<20000))return;
-   loading=true;lastCheck=Date.now();refresh.disabled=true;refresh.textContent='Consultando…';
+   loading=true;lastCheck=Date.now();refresh.disabled=true;refresh.textContent='↻';refresh.setAttribute('aria-label','Consultando actualizaciones');
    try{
      const res=await fetch('data.json?t='+Math.floor(Date.now()/60000)+(force?'&r='+Date.now():''),{cache:'no-store'});if(!res.ok)throw Error('Sin datos');
      const d=await res.json();if(!d?.sectors||!Number.isFinite(Date.parse(d.attempted_at)))throw Error('Datos inválidos');
      lastData=d;const stale=Date.now()-Date.parse(d.attempted_at)>60*60000;
-     status.textContent=(stale?'Actualización de GitHub demorada. ':'')+'Última ejecución automática: '+date(d.attempted_at)+' (Perú).';
+     status.textContent=(stale?'Demorado · ':'Actualizado: ')+statusDate(d.attempted_at);
      setLiveForecasts(d);renderNews(d);document.dispatchEvent(new CustomEvent('coast-data',{detail:d}));
    }catch(e){
-     status.textContent=lastData?'No se pudo conectar. Última ejecución: '+date(lastData.attempted_at)+' (Perú).':'Datos automáticos no disponibles. Consulta los enlaces oficiales.';
+     status.textContent=lastData?'Sin conexión · '+statusDate(lastData.attempted_at):'Datos automáticos no disponibles';
      if(!lastData){setLiveForecasts(null);renderNews(null)}
-   }finally{loading=false;refresh.disabled=false;refresh.textContent='Actualizar'}
+   }finally{loading=false;refresh.disabled=false;refresh.textContent='↻';refresh.setAttribute('aria-label','Actualizar noticias')}
  }
  refresh.addEventListener('click',()=>load(true));
  applyFilter();load();setInterval(()=>{if(!document.hidden)load()},5*60*1000);
