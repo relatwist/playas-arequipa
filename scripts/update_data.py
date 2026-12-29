@@ -15,7 +15,7 @@ def get(url):
     with urlopen(Request(url,headers={"User-Agent":"PlayasArequipa/1.0 (public information)"}),timeout=20) as r:
         return r.read(4_000_000)
 def weather_all():
-    q=urlencode({"latitude":",".join(str(coords[0]) for coords in SECTORS.values()),"longitude":",".join(str(coords[1]) for coords in SECTORS.values()),"daily":"temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,weather_code","timezone":"America/Lima","forecast_days":7})
+    q=urlencode({"latitude":",".join(str(coords[0]) for coords in SECTORS.values()),"longitude":",".join(str(coords[1]) for coords in SECTORS.values()),"daily":"temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,weather_code","hourly":"precipitation_probability,precipitation,weather_code,is_day","timezone":"America/Lima","forecast_days":7})
     result=json.loads(get("https://api.open-meteo.com/v1/forecast?"+q))
     if not isinstance(result,list) or len(result)!=len(SECTORS):
         raise ValueError("Unexpected multi-location forecast")
@@ -23,9 +23,16 @@ def weather_all():
     for city, response in zip(SECTORS,result):
         try:
             d=response["daily"]
-            forecasts[city]=[{"date":date,"max":d["temperature_2m_max"][i],"min":d["temperature_2m_min"][i],"chance":d["precipitation_probability_max"][i],"rain":d["precipitation_sum"][i],"code":d["weather_code"][i]} for i,date in enumerate(d["time"])]
+            daily=[{"date":date,"max":d["temperature_2m_max"][i],"min":d["temperature_2m_min"][i],"chance":d["precipitation_probability_max"][i],"rain":d["precipitation_sum"][i],"code":d["weather_code"][i]} for i,date in enumerate(d["time"])]
         except (KeyError,TypeError,IndexError):
             continue
+        hourly=[]
+        try:
+            h=response["hourly"]
+            hourly=[{"time":stamp,"chance":h["precipitation_probability"][i],"rain":h["precipitation"][i],"code":h["weather_code"][i],"day":h["is_day"][i]} for i,stamp in enumerate(h["time"]) if isinstance(stamp,str)]
+        except (KeyError,TypeError,IndexError):
+            pass
+        forecasts[city]={"items":daily,"hourly":hourly}
     return forecasts
 def news(city):
     query=f'{city} Perú (huaicos OR lluvia OR carretera OR playas OR dengue) when:7d'
@@ -66,16 +73,23 @@ def fetch():
     for city in SECTORS:
         entry={}
         try:
-            items=fresh_weather.get(city,[])
+            fresh=fresh_weather.get(city,{})
+            items=fresh.get("items",[])
             if not items:
                 raise ValueError("Empty forecast")
-            weather_state[city]={"items":items,"fetched_at":NOW.isoformat()}
+            prior=weather_state.get(city,{})
+            hourly=fresh.get("hourly",[])
+            hourly_at=NOW.isoformat() if hourly else prior.get("hourly_fetched_at")
+            if not hourly:
+                hourly=[h for h in prior.get("hourly",[]) if h.get("time","")[:10]>=local_date]
+            weather_state[city]={"items":items,"fetched_at":NOW.isoformat(),"hourly":hourly,"hourly_fetched_at":hourly_at,"hourly_cached":bool(hourly and not fresh.get("hourly"))}
             entry["weather"]={"ok":True,"cached":False,**weather_state[city]}
         except Exception as e:
             print(city,"weather",type(e).__name__,str(e)[:200])
             cached=weather_state.get(city,{})
             items=[item for item in cached.get("items",[]) if item.get("date","")>=local_date]
-            entry["weather"]={"ok":bool(items),"cached":bool(items),"items":items,"fetched_at":cached.get("fetched_at")}
+            hourly=[h for h in cached.get("hourly",[]) if h.get("time","")[:10]>=local_date]
+            entry["weather"]={"ok":bool(items),"cached":bool(items),"items":items,"fetched_at":cached.get("fetched_at"),"hourly":hourly,"hourly_fetched_at":cached.get("hourly_fetched_at"),"hourly_cached":bool(hourly)}
         if city == "Arequipa":
             data["sectors"][city]=entry
             continue
