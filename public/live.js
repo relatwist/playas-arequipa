@@ -81,7 +81,7 @@
  .regional-map-tools{display:flex;justify-content:flex-end;gap:5px;padding:8px;background:#eaf2ef}.regional-map-tools button{padding:5px 12px;border-radius:7px;font-size:14px}
  .regional-layout figure svg{touch-action:pan-y;cursor:default;user-select:none}.regional-layout figure svg.is-zoomed{touch-action:none;cursor:grab}.regional-layout figure svg.is-zoomed:active{cursor:grabbing}
  @media(max-width:720px){.incident-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}.incident-list button{min-width:0;white-space:normal;padding:8px 9px}.incident-list button small{line-height:1.2}.incident-panel{padding:12px}.regional-layout figure svg{display:block;width:100%;height:auto;aspect-ratio:696/486}}
- .road-alert-pin{cursor:pointer}.road-alert-pin:focus-visible{outline:3px solid #18484b}.road-alert-pin text{stroke:none;fill:white;font-size:14px;font-weight:800;text-anchor:middle}
+ .road-alert-pin{cursor:pointer}.road-alert-pin:focus-visible{outline:3px solid #18484b}.road-alert-pin text{stroke:none;fill:white;font-size:14px;font-weight:800;text-anchor:middle}.road-alert-pin circle[fill="#F07800"] + text{fill:#442a11}
  `;
  document.head.append(style);
  const panel=document.createElement('section');panel.className='incident-panel';
@@ -112,7 +112,7 @@
   if(r.target){const node=document.getElementById(r.target);if(node){markers.set(r.key,node);node.addEventListener('click',()=>show(r));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')show(r)})}}
   if(!r.xy)continue;
   const [x,y]=r.xy,g=document.createElementNS(svgNs,'g');g.setAttribute('class','road-alert-pin');g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',r.town+': '+r.title+' (ubicación aproximada)');
-  for(const [tag,attributes] of [['circle',{cx:x,cy:y,r:12,fill:r.kind==='closed'?'#bb2934':'#bb7013',stroke:'#fff','stroke-width':2}],['text',{x:x,y:y+5}]]){
+  for(const [tag,attributes] of [['circle',{cx:x,cy:y,r:12,fill:r.kind==='closed'?'#D62828':'#F07800',stroke:'#fff','stroke-width':2}],['text',{x:x,y:y+5}]]){
    const n=document.createElementNS(svgNs,tag);Object.entries(attributes).forEach(([k,v])=>n.setAttribute(k,v));if(tag==='text')n.textContent='!';g.append(n)
   }
   g.addEventListener('click',()=>show(r));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(r)}});map.append(g);markers.set(r.key,g)
@@ -139,11 +139,9 @@
   ['#trunk','Arequipa · acceso común','Precaución por lluvias. Comprueba el tránsito antes de salir.','caution'],
   ['#r1','Arequipa – Camaná','Lluvias y huaico reportado en km 832–838 (José María Quimper). Paso hasta las playas sin confirmar.','caution'],
   ['#r0','Arequipa – Mollendo','Precaución por posibles lluvias y neblina. Sin cierre vigente identificado al 29 dic.; tránsito normal no verificado. Consulta SUTRAN.','caution'],
-  ['#r2','Mollendo – Punta de Bombón','Costanera alternativa hacia Ilo, no es el acceso principal desde Arequipa. Estado por confirmar.','caution'],
   ['#inland','Arequipa – El Fiscal','Panamericana Sur (PE-1S), acceso principal hacia Ilo. Tránsito sin confirmar.','caution'],
   ['#fiscal','El Fiscal – Cocachacra – Punta de Bombón','Ruta principal hacia Ilo por el valle de Tambo, sin pasar por Mollendo. Tránsito sin confirmar.','caution'],
   ['#iloCoast','Punta de Bombón – Ilo','Costanera compartida: restricciones reportadas en Pacocha, km 224 y 227. Consulta SUTRAN.','caution'],
-  ['#moquegua','El Fiscal – Moquegua – Ilo','Alternativa interior; tránsito sin confirmar.','caution'],
   ['#aticoMap path[d^="M142 128 L125"]','Camaná – Ocoña','Precaución: quebrada activada en el km 809. Restricción reportada por SUTRAN.','caution'],
   ['#aticoMap path[d^="M87 98 L71"]','Ocoña – Ático','Interrupción reportada por huaicos y daños en la carretera.','closed'],
   ['a[href="#noticia-chala"] path','Ático – Chala','Corte reportado en Las Muñequitas, km 620. Sin reapertura confirmada.','closed']
@@ -151,7 +149,7 @@
  for(const path of map.querySelectorAll('.secondary-hit'))tips.push(['#'+path.id,path.dataset.secondaryName,path.dataset.secondaryInfo+' Estado vial sin verificar; consulta SUTRAN antes de usarla.','secondary']);
  const tip=document.createElement('div');tip.className='route-hover-tip';tip.id='route-hover-tip';tip.setAttribute('role','tooltip');tip.hidden=true;
  figure.style.position='relative';figure.append(tip);
- const tipCss=document.createElement('style');tipCss.textContent='.route-hover-tip{position:absolute;z-index:4;pointer-events:none;width:max-content;max-width:min(245px,calc(100% - 12px));padding:9px 11px;border-radius:8px;background:#fff;box-shadow:0 5px 18px #243f4040;border:1px solid #c5d4ce;border-left:4px solid #b96b0d;color:#173e43;font-size:12px;line-height:1.35}.route-hover-tip[data-kind=closed]{border-left-color:#bb2934}.route-hover-tip[data-kind=secondary]{border-left-color:#929e9a}.route-hover-tip strong{display:block;font-size:13px;margin-bottom:3px}.route-tip-target{cursor:pointer!important}.route-tip-target:focus-visible{outline:none;filter:drop-shadow(0 0 3px #174d50)}';document.head.append(tipCss);
+ const tipCss=document.createElement('style');tipCss.textContent='.route-hover-tip{position:absolute;z-index:4;pointer-events:none;width:max-content;max-width:min(245px,calc(100% - 12px));padding:9px 11px;border-radius:8px;background:#fff;box-shadow:0 5px 18px #243f4040;border:1px solid #c5d4ce;border-left:4px solid #F07800;color:#173e43;font-size:12px;line-height:1.35}.route-hover-tip[data-kind=closed]{border-left-color:#D62828}.route-hover-tip[data-kind=secondary]{border-left-color:#929e9a}.route-hover-tip strong{display:block;font-size:13px;margin-bottom:3px}.route-tip-target{cursor:pointer!important}.route-tip-target:focus-visible{outline:none;filter:drop-shadow(0 0 3px #174d50)}';document.head.append(tipCss);
  let pinned=null,shown=null;
  function hideTip(){tip.hidden=true;shown=null;pinned=null;map.querySelectorAll('.secondary-link.is-pinned').forEach(g=>g.classList.remove('is-pinned'))}
  function showTip(path,record,e){
