@@ -4,7 +4,7 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
 from pathlib import Path
-import json, time, xml.etree.ElementTree as ET
+import json, time, re, unicodedata, xml.etree.ElementTree as ET
 from urllib.error import HTTPError, URLError
 
 SECTORS = {"Camaná":(-16.62,-72.71),"Mollendo":(-17.02,-72.01),"Ilo":(-17.64,-71.34),"Arequipa":(-16.409,-71.537)}
@@ -34,6 +34,41 @@ def weather_all():
             pass
         forecasts[city]={"items":daily,"hourly":hourly}
     return forecasts
+# RSS search results can match article bodies rather than headlines, or the
+# city name only in a related link. Require both a local reference and a
+# travel-relevant topic in the headline itself (not the publisher suffix).
+def normalize_title(text):
+    text=unicodedata.normalize("NFKD", text.casefold())
+    return " ".join(re.findall(r"[a-z0-9]+", "".join(ch for ch in text if not unicodedata.combining(ch))))
+
+TOPIC = re.compile(r"\b(?:hua[yi]cos?|lluv\w*|llovizn\w*|precipitacion\w*|neblin\w*|inund\w*|anieg\w*|desliz\w*|derrumb\w*|socav\w*|quebrad\w*|desbord\w*|oleaj\w*|maretaz\w*|sism\w*|tsunami\w*|el nino|senamhi|sutran|provias|transit\w*|carreter\w*|panamericana|costanera|bloque\w*|restriccion\w*|vial\w*|puent\w*|playas?|balneari\w*|dengue|fumig\w*|salubr\w*|sanitari\w*|aguas residuales|contaminacion|pasajes?|transporte terrestre|aislam\w*|alerta meteorologica)\b")
+LOCAL = {
+    "Camaná": re.compile(r"\b(?:camana|ocona|atico|chala|caraveli|quilca|samuel pastor|jose maria quimper|mariscal caceres|la planchada|cerrillos|panamito|pozo colorado|el pedregal|majes)\b"),
+    "Mollendo": re.compile(r"\b(?:mollendo|matarani|islay|mejia|catarindo|guerreros|cocachacra|punta de bombon|el fiscal|valle de tambo|dean valdivia)\b"),
+    "Ilo": re.compile(r"\b(?:ilo|moquegua|pacocha|el algarrobal|zaparo|costanera norte|pozo de lizas|puerto ingles|boca del rio)\b"),
+}
+REGIONAL_COAST = re.compile(r"\b(?:costa|litoral|panamericana sur)\b")
+def relevant_news(city, title, source=""):
+    headline = title.strip()
+    if source and headline.casefold().endswith((" - "+source).casefold()):
+        headline = headline[:-(len(source)+3)]
+    else:
+        headline = headline.rsplit(" - ",1)[0]
+    headline=normalize_title(headline)
+    if not TOPIC.search(headline) or city not in LOCAL:
+        return False
+    if LOCAL[city].search(headline):
+        return True
+    # Shared alerts on the Arequipa coast are relevant for both local
+    # destinations when the headline does not name a specific other sector.
+    return (city in ("Camaná","Mollendo") and
+            bool(re.search(r"\barequipa\b",headline)) and
+            bool(REGIONAL_COAST.search(headline)) and
+            not any(pattern.search(headline) for pattern in LOCAL.values()))
+
+def filter_news(city, items):
+    return [item for item in items if relevant_news(city,item.get("title",""),item.get("source",""))]
+
 def news(city):
     query=f'{city} Perú (huaicos OR lluvia OR carretera OR playas OR dengue) when:7d'
     q=urlencode({"q":query,"hl":"es-419","gl":"PE","ceid":"PE:es-419"})
@@ -49,7 +84,7 @@ def news(city):
         if not NOW-timedelta(days=7)<=published<=NOW+timedelta(hours=1): continue
         if not title or urlparse(link).scheme!="https" or title.casefold() in seen: continue
         if source.casefold() in {"facebook","instagram","tiktok","youtube","x","twitter"}: continue
-        if len(title)>240: continue
+        if len(title)>240 or not relevant_news(city,title,source): continue
         seen.add(title.casefold()); result.append({"title":title,"url":link,"source":source,"published":published.isoformat()})
     return sorted(result,key=lambda x:x["published"],reverse=True)[:8]
 def load_state():
@@ -106,7 +141,10 @@ def fetch():
         except Exception as e:
             cached=state.get(city,{})
             print(city,"news",type(e).__name__,str(e)[:200])
-            entry["news"]={"ok":False,"cached":bool(cached.get("items")),"items":cached.get("items",[]),"fetched_at":cached.get("fetched_at")}
+            items=filter_news(city,cached.get("items",[]))
+            entry["news"]={"ok":False,"cached":bool(items),"items":items,"fetched_at":cached.get("fetched_at")}
+            if cached:
+                state[city]={**cached,"items":items}
         data["sectors"][city]=entry
     state["_weather"]=weather_state
     Path(".state").mkdir(exist_ok=True)
