@@ -71,8 +71,7 @@
  {key:'chala',town:'Chala',kind:'closed',title:'Huaico en Las Muñequitas',where:'PE-1S · km 620',date:'28 dic 2026 · 8:35 a. m.',detail:'Corte de la carretera reportado. No se ha confirmado la reapertura.',url:'https://diariocorreo.pe/edicion/arequipa/otro-huaico-destruye-tramo-de-la-panamericana-sur-en-chala-en-arequipa-y-bloquea-transito-video-noticia/',source:'Diario Correo'},
  {key:'camana809',town:'Camaná',kind:'restricted',title:'Activación de quebrada',where:'PE-1S · km 809 · Mariscal Cáceres',date:'26 dic 2026 · 4:17 p. m.',detail:'Registro SIGEA-261226-03: tránsito restringido en sentido sur–norte por activación de quebradas. SUTRAN también fue citado el 28 dic por un huaico entre los km 832 y 838, en José María Quimper. El estado actual de ambos sectores requiere confirmación.',url:official,source:'SUTRAN · registro mostrado en captura',secondaryUrl:'https://elbuho.pe/2026/12/panamericana-sur-en-arequipa-con-8-puntos-criticos-puentes-colapsados-derrumbes-y-huaicos-bloquean-la-via/',xy:[117,119]},
  {key:'guerreros',town:'Mollendo',kind:'restricted',title:'Tránsito restringido y alternado',where:'Bajada de Guerreros · Dv. Matarani–Matarani',date:'30 dic 2026 · aviso compartido',detail:'El aviso del MTC compartido el 30 de diciembre reporta cierre parcial y paso alternado para todos los vehículos por desprendimientos recurrentes de rocas, con maquinaria de limpieza y control de tránsito. Fuente: captura del aviso; enlace original no verificado. Consulta el estado vigente antes de salir.',url:'https://saecoe.mtc.gob.pe/visor',linkText:'Consultar mapa vial MTC',source:'MTC · captura compartida',xy:[329,189]},
- {key:'calaveritas',town:'Calaveritas',kind:'closed',title:'Cierre reportado de la Costanera',where:'Punta de Bombón · Calaveritas (ubicación aproximada)',date:'27 dic 2026 · reportado 29 dic',detail:'Cierre reportado el 27 dic. No se localizó confirmación de reapertura. La PNP recomienda evitar la Costanera Norte el 30 dic. y verificar la alternativa por Moquegua.',url:'https://diarioviral.pe/politica/provincias/lluvias-golpean-viviendas-y-playas-de-islay-64506',source:'Diario Viral',xy:[420,287]},
- {key:'ilo',town:'Ilo',kind:'restricted',title:'PNP recomienda evitar la Costanera Norte',where:'Costanera Norte · km 200 a 227',date:'30 dic 2026',detail:'Nuevas activaciones de quebradas el 29 dic. La PNP recomienda la alternativa por Moquegua y El Fiscal. No se confirma cierre total de toda la Costanera.',url:routes[2].src,source:'La Prensa Regional',xy:routes[2].pin}
+ {key:'ilo',town:'Costanera Norte',kind:'closed',stateLabel:'Evitar por alerta PNP',buttonLabel:'Evitar · aviso PNP',title:'Punta de Bombón – Ilo',where:'Calaveritas y Pacocha · km 200–227',date:'30 dic 2026',detail:'El 27 dic. se reportó un cierre en Calaveritas; el 29 dic. nuevas quebradas afectaron los km 200–227 en la zona norte de Ilo. El 30 dic. la PNP recomendó evitar la Costanera Norte y utilizar El Fiscal–Moquegua, previa verificación del paso. No se confirma cierre total de toda la ruta ni reapertura de Calaveritas.',url:routes[2].src,source:'La Prensa Regional · PNP',linkText:'Aviso PNP · 30 dic.',secondaryUrl:'https://diarioviral.pe/politica/provincias/lluvias-golpean-viviendas-y-playas-de-islay-64506',secondaryLabel:'Calaveritas · 27 dic.',xy:[443,314]}
  ];
  const style=document.createElement('style');
  style.textContent=`
@@ -100,20 +99,20 @@
  region.querySelector('#localities').after(panel);
  const buttons=panel.querySelector('.incident-tools'),list=panel.querySelector('.incident-list'),info=panel.querySelector('.incident-info');
  let filter='all',active=null;
- const routeFor={atico:1,chala:1,camana809:1,guerreros:0,calaveritas:2,ilo:2};
+ const routeFor={atico:1,chala:1,camana809:1,guerreros:0,ilo:2};
  const originalSelectRoute=selectRoute;
  selectRoute=function(i){
-  if(active&&(routeFor[active]!==i||((active==='ilo'||active==='calaveritas')&&iloWay.startsWith('Moquegua')))){active=null;info.hidden=true;list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'))}
+  if(active&&(routeFor[active]!==i||(active==='ilo'&&iloWay.startsWith('Moquegua')))){active=null;info.hidden=true;list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'))}
   originalSelectRoute(i);map.querySelectorAll('[data-route-tip]').forEach(p=>p.classList.add('route-tip-target'));
  };
  function show(r){
-  if((r.key==='ilo'||r.key==='calaveritas')&&iloWay.startsWith('Moquegua'))iloWay=routes[2].way;
+  if(r.key==='ilo'&&iloWay.startsWith('Moquegua'))iloWay=routes[2].way;
   selectRoute(routeFor[r.key]);
   active=r.key;info.hidden=false;info.replaceChildren();
   const head=document.createElement('strong');head.textContent=r.town+' · '+r.title;
-  const state=document.createElement('small');state.textContent=(r.kind==='closed'?'Interrupción reportada':'Restricción reportada')+' · '+r.where+' · '+r.date;
+  const state=document.createElement('small');state.textContent=(r.stateLabel||(r.kind==='closed'?'Interrupción reportada':'Restricción reportada'))+' · '+r.where+' · '+r.date;
   const p=document.createElement('p');p.textContent=r.detail;
-  const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.textContent=r.linkText||'Ver reporte';a.title=r.source;a.setAttribute('aria-label','Ver reporte de '+r.source);a.className='incident-source';info.append(head,state,p,a);if(r.secondaryUrl){const b=document.createElement('a');b.href=r.secondaryUrl;b.target='_blank';b.rel='noopener';b.className='incident-source';b.textContent='Actualización 28 dic.';b.style.marginLeft='12px';info.append(b)}
+  const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.textContent=r.linkText||'Ver reporte';a.title=r.source;a.setAttribute('aria-label','Ver reporte de '+r.source);a.className='incident-source';info.append(head,state,p,a);if(r.secondaryUrl){const b=document.createElement('a');b.href=r.secondaryUrl;b.target='_blank';b.rel='noopener';b.className='incident-source';b.textContent=r.secondaryLabel||'Actualización 28 dic.';b.style.marginLeft='12px';info.append(b)}
   list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===active)));
  }
  const svgNs='http://www.w3.org/2000/svg';
@@ -134,7 +133,7 @@
  function render(){
   list.replaceChildren();for(const r of records){const visible=filter==='all'||r.kind===filter;const m=markers.get(r.key);if(m){if(m.classList.contains('road-alert-pin')){m.style.display=visible?'':'none';if(!visible&&m.classList.contains('is-tip-pinned'))hideTip()}else m.style.opacity=visible?'1':'.42';}if(!visible)continue;
    const b=document.createElement('button');b.type='button';b.dataset.key=r.key;b.dataset.kind=r.kind;b.setAttribute('aria-pressed',String(active===r.key));b.textContent=r.town;
-   const small=document.createElement('small');small.textContent=r.kind==='closed'?'Interrumpido · reporte':'Restringido · reporte';b.append(small);b.onclick=()=>show(r);list.append(b)
+   const small=document.createElement('small');small.textContent=r.buttonLabel||(r.kind==='closed'?'Interrumpido · reporte':'Restringido · reporte');b.append(small);b.onclick=()=>show(r);list.append(b)
   }
   buttons.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===filter)));
   if(active&&!records.some(r=>r.key===active&&(filter==='all'||r.kind===filter))){active=null;info.hidden=true}
@@ -150,7 +149,6 @@
   ['#r1','Arequipa – Camaná','Lluvias y huaico reportado en km 832–838 (José María Quimper). Paso hasta las playas sin confirmar.','caution'],
   ['#r0','Arequipa – Mollendo','MTC · aviso compartido el 30 dic.: cierre parcial y tránsito alternado en la bajada de Guerreros por caída recurrente de rocas. Maquinaria de limpieza en la zona. Confirma el paso vigente.','caution'],
   ['#inland','KM 48 – El Fiscal','Conducir con precaución. No se localizaron incidencias específicas en la revisión del 30 dic. Consulta SUTRAN antes de salir.','unknown'],
-  ['#fiscal','El Fiscal – Cocachacra – Punta de Bombón','Acceso al valle de Tambo, Cocachacra, Mejía y Punta de Bombón desde El Fiscal. Precaución por las lluvias recientes en Islay; confirma el paso. Para Ilo, usa la alternativa interior por Moquegua previa verificación.','caution'],
   ['#iloCoast','Punta de Bombón – Ilo','Evitar por alerta PNP del 30 dic.: afectaciones km 200–227 y cierre reportado el 27 dic. en Calaveritas. No implica cierre total de toda la ruta.','closed'],
   ['#aticoMap path[d^="M142 128 L125"]','Camaná – Ocoña','Precaución: quebrada activada en el km 809. Restricción reportada por SUTRAN.','caution'],
   ['#aticoMap path[d^="M87 98 L71"]','Ocoña – Ático','Interrupción reportada por huaicos y daños en la carretera.','closed'],
