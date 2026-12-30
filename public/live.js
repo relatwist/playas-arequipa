@@ -70,6 +70,7 @@
  {key:'atico',town:'Ático – Ocoña',kind:'closed',title:'Interrupción en la Panamericana Sur',where:'PE-1S · tramo Ático–Ocoña',date:'28 dic 2026',detail:'El cierre sigue reportado por el ministro de Transportes. No se ha confirmado la reapertura.',url:'https://www.exitosanoticias.pe/exitosa-peru/huaico-bloquea-tramo-via-ocona-atico-arequipa-transito-vehicular-peatonal-esta-restringido-alerta-mtc-n191291',source:'Exitosa / MTC',target:'aticoMap'},
  {key:'chala',town:'Chala',kind:'closed',title:'Huaico en Las Muñequitas',where:'PE-1S · km 620',date:'28 dic 2026 · 8:35 a. m.',detail:'Corte de la carretera reportado. No se ha confirmado la reapertura.',url:'https://diariocorreo.pe/edicion/arequipa/otro-huaico-destruye-tramo-de-la-panamericana-sur-en-chala-en-arequipa-y-bloquea-transito-video-noticia/',source:'Diario Correo'},
  {key:'camana809',town:'Camaná',kind:'restricted',title:'Activación de quebrada',where:'PE-1S · km 809 · Mariscal Cáceres',date:'26 dic 2026 · 4:17 p. m.',detail:'Registro SIGEA-261226-03: tránsito restringido en sentido sur–norte por activación de quebradas. SUTRAN también fue citado el 28 dic por un huaico entre los km 832 y 838, en José María Quimper. El estado actual de ambos sectores requiere confirmación.',url:official,source:'SUTRAN · registro mostrado en captura',secondaryUrl:'https://elbuho.pe/2026/12/panamericana-sur-en-arequipa-con-8-puntos-criticos-puentes-colapsados-derrumbes-y-huaicos-bloquean-la-via/',xy:[117,119]},
+ {key:'guerreros',town:'Mollendo',kind:'restricted',title:'Tránsito restringido y alternado',where:'Bajada de Guerreros · Dv. Matarani–Matarani',date:'30 dic 2026 · aviso compartido',detail:'El aviso del MTC compartido el 30 de diciembre reporta cierre parcial y paso alternado para todos los vehículos por desprendimientos recurrentes de rocas, con maquinaria de limpieza y control de tránsito. Fuente: captura del aviso; enlace original no verificado. Consulta el estado vigente antes de salir.',url:'https://saecoe.mtc.gob.pe/visor',linkText:'Consultar mapa vial MTC',source:'MTC · captura compartida',xy:[329,189]},
  {key:'ilo',town:'Ilo',kind:'restricted',title:'Restricciones en la Costanera Norte',where:'Pacocha · km 224 y 227',date:'27 dic 2026',detail:'Restricciones asociadas a las quebradas La Gallina y Záparo. No se ha confirmado la reapertura total.',url:routes[2].src,source:'La Prensa Regional',xy:routes[2].pin}
  ];
  const style=document.createElement('style');
@@ -91,7 +92,7 @@
  region.querySelector('#localities').after(panel);
  const buttons=panel.querySelector('.incident-tools'),list=panel.querySelector('.incident-list'),info=panel.querySelector('.incident-info');
  let filter='all',active=null;
- const routeFor={atico:1,chala:1,camana809:1,ilo:2};
+ const routeFor={atico:1,chala:1,camana809:1,guerreros:0,ilo:2};
  const originalSelectRoute=selectRoute;
  selectRoute=function(i){
   if(active&&(routeFor[active]!==i||(active==='ilo'&&iloWay.startsWith('Moquegua')))){active=null;info.hidden=true;list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'))}
@@ -104,7 +105,7 @@
   const head=document.createElement('strong');head.textContent=r.town+' · '+r.title;
   const state=document.createElement('small');state.textContent=(r.kind==='closed'?'Interrupción reportada':'Restricción reportada')+' · '+r.where+' · '+r.date;
   const p=document.createElement('p');p.textContent=r.detail;
-  const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.textContent='Ver reporte';a.title=r.source;a.setAttribute('aria-label','Ver reporte de '+r.source);a.className='incident-source';info.append(head,state,p,a);if(r.secondaryUrl){const b=document.createElement('a');b.href=r.secondaryUrl;b.target='_blank';b.rel='noopener';b.className='incident-source';b.textContent='Actualización 28 dic.';b.style.marginLeft='12px';info.append(b)}
+  const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.textContent=r.linkText||'Ver reporte';a.title=r.source;a.setAttribute('aria-label','Ver reporte de '+r.source);a.className='incident-source';info.append(head,state,p,a);if(r.secondaryUrl){const b=document.createElement('a');b.href=r.secondaryUrl;b.target='_blank';b.rel='noopener';b.className='incident-source';b.textContent='Actualización 28 dic.';b.style.marginLeft='12px';info.append(b)}
   list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===active)));
  }
  const svgNs='http://www.w3.org/2000/svg';
@@ -112,7 +113,7 @@
  for(const r of records){
   if(r.target){const node=document.getElementById(r.target);if(node){markers.set(r.key,node);node.addEventListener('click',()=>show(r));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')show(r)})}}
   if(!r.xy)continue;
-  const [x,y]=r.xy,g=document.createElementNS(svgNs,'g');g.setAttribute('class','road-alert-pin');g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',r.town+': '+r.title+' (ubicación aproximada)');
+  const [x,y]=r.xy,g=document.createElementNS(svgNs,'g');g.setAttribute('class','road-alert-pin');g.dataset.incident=r.key;g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',r.town+': '+r.title+' (ubicación aproximada)');
   for(const [tag,attributes] of [['circle',{cx:x,cy:y,r:12,fill:r.kind==='closed'?'#D62828':'#F07800',stroke:'#fff','stroke-width':2}],['text',{x:x,y:y+5}]]){
    const n=document.createElementNS(svgNs,tag);Object.entries(attributes).forEach(([k,v])=>n.setAttribute(k,v));if(tag==='text')n.textContent='!';g.append(n)
   }
@@ -139,7 +140,7 @@
  const tips=[
   ['#trunk','Arequipa · acceso común','Precaución por lluvias. Comprueba el tránsito antes de salir.','caution'],
   ['#r1','Arequipa – Camaná','Lluvias y huaico reportado en km 832–838 (José María Quimper). Paso hasta las playas sin confirmar.','caution'],
-  ['#r0','Arequipa – Mollendo','Precaución por posibles lluvias y neblina. Sin cierre vigente identificado al 29 dic.; tránsito normal no verificado. Consulta SUTRAN.','caution'],
+  ['#r0','Arequipa – Mollendo','MTC · aviso compartido el 30 dic.: cierre parcial y tránsito alternado en la bajada de Guerreros por caída recurrente de rocas. Maquinaria de limpieza en la zona. Confirma el paso vigente.','caution'],
   ['#inland','Arequipa – El Fiscal','Panamericana Sur (PE-1S), acceso principal hacia Ilo. Tránsito sin confirmar.','caution'],
   ['#fiscal','El Fiscal – Cocachacra – Punta de Bombón','Ruta principal hacia Ilo por el valle de Tambo, sin pasar por Mollendo. Tránsito sin confirmar.','caution'],
   ['#iloCoast','Punta de Bombón – Ilo','Costanera compartida: restricciones reportadas en Pacocha, km 224 y 227. Consulta SUTRAN.','caution'],
