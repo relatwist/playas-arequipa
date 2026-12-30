@@ -150,7 +150,7 @@
   ['#r1','Arequipa – Camaná','Lluvias y huaico reportado en km 832–838 (José María Quimper). Paso hasta las playas sin confirmar.','caution'],
   ['#r0','Arequipa – Mollendo','MTC · aviso compartido el 30 dic.: cierre parcial y tránsito alternado en la bajada de Guerreros por caída recurrente de rocas. Maquinaria de limpieza en la zona. Confirma el paso vigente.','caution'],
   ['#inland','KM 48 – El Fiscal','Conducir con precaución. No se localizaron incidencias específicas en la revisión del 30 dic. Consulta SUTRAN antes de salir.','unknown'],
-  ['#fiscal','El Fiscal – Cocachacra – Punta de Bombón','Ruta principal hacia Ilo por el valle de Tambo, sin pasar por Mollendo. Tránsito sin confirmar.','caution'],
+  ['#fiscal','El Fiscal – Cocachacra – Punta de Bombón','Acceso al valle de Tambo, Cocachacra, Mejía y Punta de Bombón desde El Fiscal. Precaución por las lluvias recientes en Islay; confirma el paso. Para Ilo, usa la alternativa interior por Moquegua previa verificación.','caution'],
   ['#iloCoast','Punta de Bombón – Ilo','Evitar por alerta PNP del 30 dic.: afectaciones km 200–227 y cierre reportado el 27 dic. en Calaveritas. No implica cierre total de toda la ruta.','closed'],
   ['#aticoMap path[d^="M142 128 L125"]','Camaná – Ocoña','Precaución: quebrada activada en el km 809. Restricción reportada por SUTRAN.','caution'],
   ['#aticoMap path[d^="M87 98 L71"]','Ocoña – Ático','Interrupción reportada por huaicos y daños en la carretera.','closed'],
