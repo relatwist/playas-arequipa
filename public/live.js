@@ -145,7 +145,7 @@
  // Small route explanations; these are dated editorial assessments, not live status.
  map.querySelector('#aticoMap path[stroke=transparent]')?.setAttribute('pointer-events','none');
  const tips=[
-  ['#trunk','Arequipa · acceso común','Precaución por lluvias. Comprueba el tránsito antes de salir.','caution'],
+  ['#trunk','Arequipa – KM 48','Variante de Uchumayo · La Repartición. No se identificó alerta específica en la consulta SUTRAN del 30 dic. 2026 (1:32 p. m., actualización del visor). Tránsito normal no confirmado. Verifica antes de circular.','unknown'],
   ['#r1','Arequipa – Camaná','Lluvias y huaico reportado en km 832–838 (José María Quimper). Paso hasta las playas sin confirmar.','caution'],
   ['#r0','Arequipa – Mollendo','MTC · aviso compartido el 30 dic.: cierre parcial y tránsito alternado en la bajada de Guerreros por caída recurrente de rocas. Maquinaria de limpieza en la zona. Confirma el paso vigente.','caution'],
   ['#inland','Arequipa – El Fiscal','Panamericana Sur (PE-1S), acceso principal hacia Ilo. Tránsito sin confirmar.','caution'],
@@ -166,7 +166,7 @@
  for(const path of map.querySelectorAll('.secondary-hit'))tips.push(['#'+path.id,path.dataset.secondaryName,path.dataset.secondaryInfo+' Estado vial sin verificar; consulta SUTRAN antes de usarla.','secondary']);
  const tip=document.createElement('div');tip.className='route-hover-tip';tip.id='route-hover-tip';tip.setAttribute('role','tooltip');tip.hidden=true;
  figure.style.position='relative';figure.append(tip);
- const tipCss=document.createElement('style');tipCss.textContent='.route-hover-tip{position:absolute;z-index:4;pointer-events:none;width:max-content;max-width:min(245px,calc(100% - 12px));padding:9px 11px;border-radius:8px;background:#fff;box-shadow:0 5px 18px #243f4040;border:1px solid #c5d4ce;border-left:4px solid #F07800;color:#173e43;font-size:12px;line-height:1.35}.route-hover-tip[data-kind=closed]{border-left-color:#D62828}.route-hover-tip[data-kind=secondary]{border-left-color:#929e9a}.route-hover-tip strong{display:block;font-size:13px;margin-bottom:3px}.route-tip-target{cursor:pointer!important}.route-tip-target:focus-visible{outline:none;filter:drop-shadow(0 0 3px #174d50)}';document.head.append(tipCss);
+ const tipCss=document.createElement('style');tipCss.textContent='.route-hover-tip{position:absolute;z-index:4;pointer-events:none;width:max-content;max-width:min(245px,calc(100% - 12px));padding:9px 11px;border-radius:8px;background:#fff;box-shadow:0 5px 18px #243f4040;border:1px solid #c5d4ce;border-left:4px solid #F07800;color:#173e43;font-size:12px;line-height:1.35}.route-hover-tip[data-kind=closed]{border-left-color:#D62828}.route-hover-tip[data-kind=secondary]{border-left-color:#929e9a}.route-hover-tip[data-kind=unknown]{border-left-color:#637a83}.route-hover-tip strong{display:block;font-size:13px;margin-bottom:3px}.route-tip-target{cursor:pointer!important}.route-tip-target:focus-visible{outline:none;filter:drop-shadow(0 0 3px #174d50)}';document.head.append(tipCss);
  let pinned=null,shown=null;
  function hideTip(){tip.hidden=true;shown=null;pinned=null;map.querySelectorAll('.is-tip-pinned').forEach(g=>g.classList.remove('is-tip-pinned'));map.querySelectorAll('.secondary-link.is-pinned').forEach(g=>g.classList.remove('is-pinned'))}
  function showTip(path,record,e){
