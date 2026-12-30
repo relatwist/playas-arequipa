@@ -83,7 +83,14 @@
  .regional-map-tools{display:flex;justify-content:flex-end;gap:5px;padding:8px;background:#eaf2ef}.regional-map-tools button{padding:5px 12px;border-radius:7px;font-size:14px}
  .regional-layout figure svg{touch-action:pan-y;cursor:default;user-select:none}.regional-layout figure svg.is-zoomed{touch-action:none;cursor:grab}.regional-layout figure svg.is-zoomed:active{cursor:grabbing}
  @media(max-width:720px){.incident-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}.incident-list button{min-width:0;white-space:normal;padding:8px 9px}.incident-list button small{line-height:1.2}.incident-panel{padding:12px}.regional-layout figure svg{display:block;width:100%;height:auto;aspect-ratio:696/486}}
- .road-alert-pin{cursor:pointer}.road-alert-pin:focus-visible{outline:3px solid #18484b}.road-alert-pin text{stroke:none;fill:white;font-size:14px;font-weight:800;text-anchor:middle}.road-alert-pin circle[fill="#F07800"] + text{fill:#442a11}
+ .road-alert-pin{cursor:pointer}.road-alert-pin text{stroke:none;fill:white;font-size:14px;font-weight:800;text-anchor:middle;pointer-events:none}.road-alert-pin circle[fill="#F07800"] + text{fill:#442a11}
+ #regional figure svg :is([tabindex],[role="button"],a),#regional figure svg :is([tabindex],[role="button"],a):is(:focus,:focus-visible){outline:none!important}
+ #regional figure svg .warntext{pointer-events:none}
+ #regional figure svg .road-alert-pin>circle{pointer-events:all}
+ #regional svg .road-alert-pin[data-route-tip]:is(:hover,:focus,:focus-visible){filter:none!important;stroke-width:initial}
+ #regional svg .road-alert-pin:is(:hover,:focus,:focus-visible)>circle,#regional svg .place:is(:hover,:focus,:focus-visible)>circle,#regional svg :is(a,#aticoMap):focus-visible .road-cut-symbol,#regional svg .road-cut-symbol[data-route-tip]:is(:hover,:focus,:focus-visible){stroke:white!important;stroke-width:3!important;filter:drop-shadow(0 0 2px #315f64)!important}
+ #regional svg .road-alert-pin.is-tip-pinned>circle{stroke:white!important;stroke-width:3!important;filter:drop-shadow(0 0 2px #315f64)!important}
+ #peruMap :is([tabindex],[role="button"],a):is(:focus,:focus-visible){outline:none!important;filter:drop-shadow(0 0 2px white)}
  `;
  document.head.append(style);
  const panel=document.createElement('section');panel.className='incident-panel';
@@ -117,14 +124,14 @@
   for(const [tag,attributes] of [['circle',{cx:x,cy:y,r:12,fill:r.kind==='closed'?'#D62828':'#F07800',stroke:'#fff','stroke-width':2}],['text',{x:x,y:y+5}]]){
    const n=document.createElementNS(svgNs,tag);Object.entries(attributes).forEach(([k,v])=>n.setAttribute(k,v));if(tag==='text')n.textContent='!';g.append(n)
   }
-  g.addEventListener('click',()=>show(r));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(r)}});map.append(g);markers.set(r.key,g)
+  map.append(g);markers.set(r.key,g)
  }
  // Replace redundant pre-existing warning icons, keeping the original route selection.
  map.querySelectorAll('#spots > g').forEach(g=>g.style.display='none');
  const chala=map.querySelector('a[href="#noticia-chala"]');
  if(chala){markers.set('chala',chala);chala.addEventListener('click',e=>{e.preventDefault();show(records[1])})}
  function render(){
-  list.replaceChildren();for(const r of records){const visible=filter==='all'||r.kind===filter;const m=markers.get(r.key);if(m){if(m.classList.contains('road-alert-pin'))m.style.display=visible?'':'none';else m.style.opacity=visible?'1':'.42';}if(!visible)continue;
+  list.replaceChildren();for(const r of records){const visible=filter==='all'||r.kind===filter;const m=markers.get(r.key);if(m){if(m.classList.contains('road-alert-pin')){m.style.display=visible?'':'none';if(!visible&&m.classList.contains('is-tip-pinned'))hideTip()}else m.style.opacity=visible?'1':'.42';}if(!visible)continue;
    const b=document.createElement('button');b.type='button';b.dataset.key=r.key;b.dataset.kind=r.kind;b.setAttribute('aria-pressed',String(active===r.key));b.textContent=r.town;
    const small=document.createElement('small');small.textContent=r.kind==='closed'?'Interrumpido · reporte':'Restringido · reporte';b.append(small);b.onclick=()=>show(r);list.append(b)
   }
@@ -148,19 +155,32 @@
   ['#aticoMap path[d^="M87 98 L71"]','Ocoña – Ático','Interrupción reportada por huaicos y daños en la carretera.','closed'],
   ['a[href="#noticia-chala"] path','Ático – Chala','Corte reportado en Las Muñequitas, km 620. Sin reapertura confirmada.','closed']
  ];
+ // An alert icon opens the same local tooltip as a route, without moving
+ // the map by expanding the separate incident panel above it.
+ for(const r of records){
+  const selector=r.xy?'[data-incident="'+r.key+'"]':r.key==='atico'?'#aticoMap .road-cut-symbol':r.key==='chala'?'a[href="#noticia-chala"] .road-cut-symbol':null;
+  if(!selector)continue;
+  const short=r.key==='guerreros'?'Tránsito alternado y cierre parcial en la bajada de Guerreros (Dv. Matarani–Matarani). Caída de rocas y limpieza en curso. Aviso del MTC compartido el 30 dic.':r.detail;
+  tips.push([selector,r.town+' · '+r.title,short,r.kind==='closed'?'closed':'caution',true]);
+ }
  for(const path of map.querySelectorAll('.secondary-hit'))tips.push(['#'+path.id,path.dataset.secondaryName,path.dataset.secondaryInfo+' Estado vial sin verificar; consulta SUTRAN antes de usarla.','secondary']);
  const tip=document.createElement('div');tip.className='route-hover-tip';tip.id='route-hover-tip';tip.setAttribute('role','tooltip');tip.hidden=true;
  figure.style.position='relative';figure.append(tip);
  const tipCss=document.createElement('style');tipCss.textContent='.route-hover-tip{position:absolute;z-index:4;pointer-events:none;width:max-content;max-width:min(245px,calc(100% - 12px));padding:9px 11px;border-radius:8px;background:#fff;box-shadow:0 5px 18px #243f4040;border:1px solid #c5d4ce;border-left:4px solid #F07800;color:#173e43;font-size:12px;line-height:1.35}.route-hover-tip[data-kind=closed]{border-left-color:#D62828}.route-hover-tip[data-kind=secondary]{border-left-color:#929e9a}.route-hover-tip strong{display:block;font-size:13px;margin-bottom:3px}.route-tip-target{cursor:pointer!important}.route-tip-target:focus-visible{outline:none;filter:drop-shadow(0 0 3px #174d50)}';document.head.append(tipCss);
  let pinned=null,shown=null;
- function hideTip(){tip.hidden=true;shown=null;pinned=null;map.querySelectorAll('.secondary-link.is-pinned').forEach(g=>g.classList.remove('is-pinned'))}
+ function hideTip(){tip.hidden=true;shown=null;pinned=null;map.querySelectorAll('.is-tip-pinned').forEach(g=>g.classList.remove('is-tip-pinned'));map.querySelectorAll('.secondary-link.is-pinned').forEach(g=>g.classList.remove('is-pinned'))}
  function showTip(path,record,e){
-  map.querySelectorAll('.secondary-link.is-pinned').forEach(g=>g.classList.remove('is-pinned'));if(pinned===path)path.closest('.secondary-link')?.classList.add('is-pinned');shown=path;tip.dataset.kind=record[3];tip.replaceChildren();
+  map.querySelectorAll('.is-tip-pinned').forEach(g=>g.classList.remove('is-tip-pinned'));map.querySelectorAll('.secondary-link.is-pinned').forEach(g=>g.classList.remove('is-pinned'));if(pinned===path){path.classList.add('is-tip-pinned');path.closest('.secondary-link')?.classList.add('is-pinned')}shown=path;tip.dataset.kind=record[3];tip.replaceChildren();
   const name=document.createElement('strong');name.textContent=record[1];const msg=document.createElement('span');msg.textContent=record[2];tip.append(name,msg);tip.hidden=false;
   const frame=figure.getBoundingClientRect(),bounds=map.getBoundingClientRect();
   let x,y;
-  if(e&&Number.isFinite(e.clientX)&&e.clientX!==0){x=e.clientX;y=e.clientY}
-  else{const point=path.getPointAtLength(path.getTotalLength()/2).matrixTransform(path.getScreenCTM());x=point.x;y=point.y}
+  if(!record[4]&&e&&Number.isFinite(e.clientX)&&e.clientX!==0){x=e.clientX;y=e.clientY}
+  else{
+   let point;
+   if(!record[4]&&typeof path.getTotalLength==='function')point=path.getPointAtLength(path.getTotalLength()/2);
+   else{const anchor=path.matches('circle')?path:path.querySelector(':scope > circle')||path;const bounds=anchor.getBBox();point=map.createSVGPoint();point.x=bounds.x+bounds.width/2;point.y=bounds.y+bounds.height/2;point=point.matrixTransform(anchor.getScreenCTM());x=point.x;y=point.y;}
+   if(x===undefined){point=point.matrixTransform(path.getScreenCTM());x=point.x;y=point.y}
+  }
   const left=Math.max(6,Math.min(frame.width-tip.offsetWidth-6,x-frame.left+12));
   let top=y-frame.top-tip.offsetHeight-12;
   if(top<bounds.top-frame.top+5)top=y-frame.top+15;
