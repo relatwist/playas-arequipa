@@ -145,7 +145,7 @@
  // Small route explanations; these are dated editorial assessments, not live status.
  map.querySelector('#aticoMap path[stroke=transparent]')?.setAttribute('pointer-events','none');
  const tips=[
-  ['#trunk','Arequipa – KM 48','Variante de Uchumayo · La Repartición. No se identificó alerta específica en la consulta SUTRAN del 30 dic. 2026 (1:32 p. m., actualización del visor). Tránsito normal no confirmado. Verifica antes de circular.','unknown'],
+  ['#trunk','Arequipa – KM 48','Conducir con precaución. No se localizaron incidencias específicas en la revisión del 30 dic. Consulta SUTRAN antes de salir.','unknown'],
   ['#r1','Arequipa – Camaná','Lluvias y huaico reportado en km 832–838 (José María Quimper). Paso hasta las playas sin confirmar.','caution'],
   ['#r0','Arequipa – Mollendo','MTC · aviso compartido el 30 dic.: cierre parcial y tránsito alternado en la bajada de Guerreros por caída recurrente de rocas. Maquinaria de limpieza en la zona. Confirma el paso vigente.','caution'],
   ['#inland','Arequipa – El Fiscal','Panamericana Sur (PE-1S), acceso principal hacia Ilo. Tránsito sin confirmar.','caution'],
