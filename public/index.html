@@ -121,9 +121,14 @@ function dayCondition(r){const [icon,desc]=wxCondition(Number.isFinite(r.day_cod
 function currentPanel(entry,cityName){
  const c=freshTime(entry?.fetched_at,2)?modelMoment(entry?.current):null;
  const m=c?momentIcon(c):['—','Estimación actual no disponible'];
+ const nowModels=[{name:'Open-Meteo',current:c},...['ECMWF','GFS'].map(name=>({name,current:freshTime(entry?.models?.[name]?.fetched_at,2)?modelMoment(entry.models[name].current):null}))].filter(x=>x.current);
+ const wetNow=nowModels.filter(x=>x.current.code>=51&&x.current.code<=99||Number.isFinite(x.current.rain)&&x.current.rain>=.1).length;
+ const dryNow=nowModels.length-wetNow;
+ const disagreement=nowModels.length>=2&&wetNow>0&&dryNow>0;
+ const nowCompare=nowModels.length>1?'<div class="nowdetail" style="border-top:1px solid #ffffff32;padding-top:7px"><span style="width:100%;font-weight:700">'+(disagreement?'Los modelos discrepan sobre la lluvia actual.':'Contraste de modelos en este momento')+'</span>'+nowModels.map(x=>'<span>'+x.name+' · '+momentIcon(x.current)[0]+' '+momentIcon(x.current)[1]+(Number.isFinite(x.current.rain)?' · '+format(x.current.rain)+' mm':'')+'</span>').join('')+'</div>':'';
  const ob=entry?.observation,obsOK=ob&&freshTime(ob.time,2)&&['SPQU','SPLO'].includes(ob.station);
  const observations=obsOK?'<div class="obs"><strong>Observación de aeropuerto · '+ob.station+'</strong> · '+peruStamp(ob.time)+'<br>'+(ob.code===0?'Sin nubosidad significativa reportada':wxCondition(ob.code)[1])+(Number.isFinite(ob.temp)?' · '+format(ob.temp)+' °C':'')+'<br><small>Medición METAR del aeropuerto, no en la playa.</small></div>':'<div class="obs"><small>Sin observación local reciente integrada. La condición mostrada es una estimación de modelo, no una medición en directo.</small></div>';
- return '<div class="wxnow"><div><small>Ahora · estimación del modelo'+(c?' · '+c.time.slice(11,16):'')+'</small><div class="nowtemp">'+(c&&Number.isFinite(c.temp)?format(c.temp)+'°':'—')+'</div><strong>'+m[1]+'</strong></div><span class="nowicon" aria-hidden="true">'+m[0]+'</span>'+(c?'<div class="nowdetail"><span>Nubosidad: '+format(c.cloud)+' %</span><span>Precipitación del intervalo: '+format(c.rain)+' mm</span></div>':'')+observations+'</div>';
+ return '<div class="wxnow"><div><small>Ahora · estimación del modelo'+(c?' · '+c.time.slice(11,16):'')+'</small><div class="nowtemp">'+(c&&Number.isFinite(c.temp)?format(c.temp)+'°':'—')+'</div><strong>'+(disagreement?'Condición incierta · '+m[1]+' (modelo principal)':m[1])+'</strong></div><span class="nowicon" aria-hidden="true">'+m[0]+'</span>'+(c?'<div class="nowdetail"><span>Nubosidad: '+format(c.cloud)+' %</span><span>Precipitación del intervalo: '+format(c.rain)+' mm</span></div>':'')+nowCompare+observations+'</div>';
 }
 function availableModels(entry,day){
  const out=[];if(freshTime(entry?.fetched_at,6)&&day&&Number.isFinite(day.rain))out.push({name:'Open-Meteo',day,current:modelMoment(entry.current)});
