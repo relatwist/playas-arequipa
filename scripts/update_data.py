@@ -310,25 +310,28 @@ def senamhi_forecasts():
 def fetch():
     state=load_state()
     data={"attempted_at":NOW.isoformat(),"sectors":{}}
-    weather_state=state.get("_senamhi_forecast",{})
+    weather_state=state.get("_gfs_forecast",{})
     local_date=(NOW-timedelta(hours=5)).date().isoformat()
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        f=pool.submit(senamhi_forecasts)
-        o=pool.submit(senamhi_all)
-        fresh_weather=f.result()
-        senamhi=o.result()
-    for city in SECTORS:
-        entry={"senamhi":senamhi.get(city,{"ok":False,"reason":"unavailable"})}
-        if city in fresh_weather:
-            weather_state[city]=fresh_weather[city]
-        saved=weather_state.get(city,{})
+    try:
+        fresh_weather=multi_weather({**SECTORS,**ROAD_POINTS},"ncep_gfs_global")
+        print("Modelo estadounidense",list(fresh_weather))
+    except Exception as e:
+        print("GFS",type(e).__name__,str(e)[:180])
+        fresh_weather={}
+    for name,fresh in fresh_weather.items():
+        if fresh.get("items"):
+            weather_state[name]={**fresh,"source":"GFS","fetched_at":NOW.isoformat(),"hourly_fetched_at":NOW.isoformat()}
+    def valid_weather(name):
+        saved=weather_state.get(name,{})
         try:
             age=NOW-datetime.fromisoformat(saved["fetched_at"])
             items=[r for r in saved.get("items",[]) if r["date"]>=local_date]
-            if not timedelta(0)<=age<=timedelta(hours=12) or saved.get("source")!="SENAMHI" or not items:raise ValueError("No recent official forecast")
-            entry["weather"]={**saved,"items":items,"cached":city not in fresh_weather}
-        except (KeyError,TypeError,ValueError):
-            entry["weather"]={"ok":False,"source":"SENAMHI","items":[]}
+            if not timedelta(0)<=age<=timedelta(hours=12) or saved.get("source")!="GFS" or not items:raise ValueError("No recent GFS forecast")
+            return {**saved,"ok":True,"items":items,"cached":name not in fresh_weather}
+        except (KeyError,ValueError,TypeError):
+            return {"ok":False,"source":"GFS","items":[]}
+    for city in SECTORS:
+        entry={"weather":valid_weather(city)}
         if city == "Arequipa":
             data["sectors"][city]=entry
             continue
@@ -350,9 +353,9 @@ def fetch():
             if cached:
                 state[city]={**cached,"items":items}
         data["sectors"][city]=entry
-    data["route_weather"]={}
+    data["route_weather"]={name:valid_weather(name) for name in ROAD_POINTS}
     state.pop("_weather",None)
-    state["_senamhi_forecast"]=weather_state
+    state["_gfs_forecast"]=weather_state
     Path(".state").mkdir(exist_ok=True)
     Path(".state/last-good.json").write_text(json.dumps(state,ensure_ascii=False,indent=2))
     return data
