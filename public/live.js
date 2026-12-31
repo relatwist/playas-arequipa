@@ -67,10 +67,10 @@
  if(!map)return;
  const official='https://alertasviales.sutran.gob.pe/';
  const records=[
- {key:'atico',town:'Ático – Ocoña',kind:'closed',title:'Interrupción en la Panamericana Sur',where:'PE-1S · tramo Ático–Ocoña',date:'28 dic 2026',detail:'El cierre sigue reportado por el ministro de Transportes. No se ha confirmado la reapertura.',url:'https://www.exitosanoticias.pe/exitosa-peru/huaico-bloquea-tramo-via-ocona-atico-arequipa-transito-vehicular-peatonal-esta-restringido-alerta-mtc-n191291',source:'Exitosa / MTC',target:'aticoMap'},
- {key:'chala',town:'Chala',kind:'closed',title:'Huaico en Las Muñequitas',where:'PE-1S · km 620',date:'28 dic 2026 · 8:35 a. m.',detail:'Corte de la carretera reportado. No se ha confirmado la reapertura.',url:'https://diariocorreo.pe/edicion/arequipa/otro-huaico-destruye-tramo-de-la-panamericana-sur-en-chala-en-arequipa-y-bloquea-transito-video-noticia/',source:'Diario Correo'},
- {key:'camana809',town:'Camaná',kind:'restricted',title:'Activación de quebrada',where:'PE-1S · km 809 · Mariscal Cáceres',date:'26 dic 2026 · 4:17 p. m.',detail:'Registro SIGEA-261226-03: tránsito restringido en sentido sur–norte por activación de quebradas. El reporte ACP del 29 dic registra restablecimiento del km 832–838 el 26 dic. El km 809 está al norte de Camaná y sigue con reporte de restricción sin reapertura confirmada.',url:official,source:'SUTRAN · registro mostrado en captura',secondaryUrl:'https://acp.org.pe/wp-content/uploads/2026/12/Reporte-alertas-ACP-2026-12-29.pdf#page=99',secondaryLabel:'Reporte ACP · 29 dic.',xy:[117,119]},
- {key:'ilo',town:'Costanera Norte',kind:'closed',stateLabel:'Evitar por alerta PNP',buttonLabel:'Evitar · aviso PNP',title:'Punta de Bombón – Ilo',where:'Calaveritas y Pacocha · km 200–227',date:'30 dic 2026',detail:'El 27 dic. se reportó un cierre en Calaveritas; el 29 dic. nuevas quebradas afectaron los km 200–227 en la zona norte de Ilo. El 30 dic. la PNP recomendó evitar la Costanera Norte y utilizar El Fiscal–Moquegua, previa verificación del paso. No se confirma cierre total de toda la ruta ni reapertura de Calaveritas.',url:routes[2].src,source:'La Prensa Regional · PNP',linkText:'Aviso PNP · 30 dic.',secondaryUrl:'https://diarioviral.pe/politica/provincias/lluvias-golpean-viviendas-y-playas-de-islay-64506',secondaryLabel:'Calaveritas · 27 dic.',xy:[443,314]}
+ {key:'atico',town:'Ático – Ocoña',kind:'closed',title:'Interrupción confirmada por SUTRAN',where:'PE-1S · km 722–742 y 762–771',date:'31 dic 2026 · 8:58 a. m.',detail:'SUTRAN: km 722–742 interrumpido (SIGEA-231226-05, 8:58 a. m.); km 763–771 interrumpido (SIGEA-251226-01, 8:53 a. m.); km 762 interrumpido (30 dic., 6:22 a. m.). El reporte individual del km 770 figura restringido, pero no libera los demás cortes.',url:official,source:'SUTRAN · consulta 31 dic.',target:'aticoMap'},
+ {key:'chala',town:'Chala – Atiquipa',kind:'closed',title:'Puentes Huanca y La Caleta',where:'PE-1S · km 613 y 614 · Las Muñequitas',date:'31 dic 2026 · 9:01 a. m.',detail:'SUTRAN confirma interrupción en km 614 (SIGEA-271226-01, 31 dic. 9:01 a. m.) y km 613 (SIGEA-271226-17, 30 dic. 8:01 a. m.).',url:official,source:'SUTRAN · consulta 31 dic.'},
+ {key:'camana809',town:'Al norte de Camaná',kind:'restricted',title:'Activación de quebrada',where:'PE-1S · km 809 · Mariscal Cáceres',date:'30 dic 2026 · 5:00 a. m.',detail:'SUTRAN mantiene restringido el km 809 (SIGEA-261226-03). Al sur, el km 832–838 de José María Quimper figura normal, actualizado el 31 dic. a las 7:40 a. m. (SIGEA-251226-06). El km 809 no está en el acceso desde Arequipa.',url:official,source:'SUTRAN · consulta 31 dic.',xy:[117,119]},
+ {key:'ilo',town:'Costanera Norte',kind:'closed',stateLabel:'Evitar por alerta PNP',buttonLabel:'Evitar · aviso PNP',title:'Punta de Bombón – Ilo',where:'Calaveritas y Pacocha · km 200–227',date:'Revisión 31 dic 2026',detail:'SUTRAN muestra normalidad en km 224 (SIGEA-261226-02, 29 dic. 9:16 p. m.). La PNP recomendó evitar el corredor el 30 dic. por quebradas y caída de rocas. El cierre reportado en Calaveritas el 27 dic. no tiene reapertura localizada. Evita la Costanera, no es un cierre total confirmado de toda la ruta; verifica El Fiscal–Moquegua.',url:routes[2].src,source:'PNP / La Prensa Regional',linkText:'Aviso PNP · 30 dic.',secondaryUrl:official,secondaryLabel:'SUTRAN · km 224',xy:[443,314]}
  ];
  const style=document.createElement('style');
  style.textContent=`
@@ -94,7 +94,7 @@
  document.head.append(style);
  const panel=document.createElement('section');panel.className='incident-panel';
  panel.setAttribute('aria-label','Reportes viales');
- panel.innerHTML='<div class="incident-top"><h3>Alertas viales registradas</h3><a href="'+official+'" target="_blank" rel="noopener">Mapa oficial SUTRAN ↗</a></div><small>Revisión editorial 31 dic. · Reportes fechados, no sincronizados automáticamente con SUTRAN. Confirma el estado vigente en el mapa oficial antes de viajar.</small><div class="incident-tools" aria-label="Filtrar alertas"></div><div class="incident-list"></div><div class="incident-info" hidden aria-live="polite"></div>';
+ panel.innerHTML='<div class="incident-top"><h3>Alertas viales registradas</h3><a href="'+official+'" target="_blank" rel="noopener">Mapa oficial SUTRAN ↗</a></div><small>Revisión manual SUTRAN · 31 dic., última actualización oficial visible 9:01 a. m. Los reportes no se sincronizan en vivo. Confirma el estado vigente en el mapa oficial antes de viajar.</small><div class="incident-tools" aria-label="Filtrar alertas"></div><div class="incident-list"></div><div class="incident-info" hidden aria-live="polite"></div>';
  region.querySelector('#localities').after(panel);
  const buttons=panel.querySelector('.incident-tools'),list=panel.querySelector('.incident-list'),info=panel.querySelector('.incident-info');
  let filter='all',active=null;
@@ -145,13 +145,13 @@
  map.querySelector('#aticoMap path[stroke=transparent]')?.setAttribute('pointer-events','none');
  const tips=[
   ['#trunk','Arequipa – KM 48','Conducir con precaución. No se localizaron incidencias específicas en la revisión del 30 dic. Consulta SUTRAN antes de salir.','unknown'],
-  ['#r1','Arequipa – Camaná','Sin nuevos cierres específicos localizados al 31 dic. El reporte ACP del 29 dic registra tránsito restablecido en km 832–838. Conduce con precaución y confirma el paso vigente.','unknown'],
-  ['#r0','Arequipa – Mollendo','Accesos por Guerreros y Matarani–Mollendo habilitados según Diario Correo, 30 dic. 8:05 p. m. Conduce con precaución: GERESA advierte riesgo de nuevos derrumbes. Confirma el paso vigente.','unknown'],
+  ['#r1','Arequipa – Camaná','SUTRAN: km 832–838 con tránsito normal, actualizado 31 dic. 7:40 a. m. SIGEA-251226-06. Sin nuevos cierres localizados en acceso directo. Conduce con precaución.','unknown'],
+  ['#r0','Arequipa – Mollendo','Reapertura reportada 30 dic. 8:05 p. m., posterior al registro SUTRAN del km 98+540–99 (restringido 5:12 a. m.). Confirma el paso vigente; existe riesgo de derrumbes.','unknown'],
   ['#inland','KM 48 – El Fiscal','Conducir con precaución. No se localizaron incidencias específicas en la revisión del 30 dic. Consulta SUTRAN antes de salir.','unknown'],
-  ['#iloCoast','Punta de Bombón – Ilo','Evitar por alerta PNP del 30 dic.: afectaciones km 200–227 y cierre reportado el 27 dic. en Calaveritas. No implica cierre total de toda la ruta.','closed'],
+  ['#iloCoast','Punta de Bombón – Ilo','SUTRAN: km 224 normal (29 dic. 9:16 p. m.). PNP recomienda evitar la Costanera (30 dic.); paso en Calaveritas no confirmado. No equivale a cierre total de todo el corredor.','closed'],
   ['#aticoMap path[d^="M142 128 L125"]','Camaná – Ocoña','Precaución: quebrada activada en el km 809. Restricción reportada por SUTRAN.','caution'],
-  ['#aticoMap path[d^="M87 98 L71"]','Ocoña – Ático','Interrupción reportada por huaicos y daños en la carretera.','closed'],
-  ['a[href="#noticia-chala"] path','Ático – Chala','Corte reportado en Las Muñequitas, km 620. Sin reapertura confirmada.','closed']
+  ['#aticoMap path[d^="M87 98 L71"]','Ocoña – Ático','SUTRAN ratifica interrupciones: km 722–742 (31 dic. 8:58 a. m.) y 763–771 (8:53 a. m.).','closed'],
+  ['a[href="#noticia-chala"] path','Ático – Chala','SUTRAN: interrupción en km 613 y 614, último reporte 31 dic. 9:01 a. m.','closed']
  ];
  // An alert icon opens the same local tooltip as a route, without moving
  // the map by expanding the separate incident panel above it.
