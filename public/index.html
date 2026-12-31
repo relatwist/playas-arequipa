@@ -92,7 +92,7 @@ function maps(r,way,beach){if(way==='Moquegua, Perú')way='El Fiscal, Islay, Per
 let iloWay='Moquegua, Perú';
 function changeAccess(value){iloWay=value;selectRoute(2)}
 function selectRoute(i){const r=(i===2 && iloWay.startsWith('Moquegua')) ? {...routes[i],roads:['inland','moquegua'],via:'Arequipa · El Fiscal · acceso por Moquegua · Ilo',status:'Alternativa recomendada por la PNP',sector:'Acceso interior por El Fiscal y Moquegua',info:'El aviso policial del 30 de diciembre recomienda esta conexión interior en lugar de la Costanera Norte. Conduce con precaución; no se ha verificado el paso en todo el recorrido.',date:'30 dic 2026 · PNP, vía La Prensa Regional',src:'https://prensaregional.pe/recomiendan-evitar-viajes-por-la-costanera-norte-ante-deslizamientos-y-activacion-de-quebradas/'} : (i===2 && iloWay.startsWith('Mollendo')) ? {...routes[i],roads:['r0','r2','iloCoast'],via:'Arequipa · Matarani · Mollendo · Punta de Bombón · Ilo'} : routes[i];document.querySelectorAll('#localities button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));document.querySelectorAll('.road path').forEach(p=>{p.setAttribute('class',p.id==='trunk'||r.roads.includes(p.id)?'road selected':'road')});document.querySelectorAll('#regional .secondary-link').forEach(g=>g.classList.toggle('is-route-selected',r.roads.includes(g.querySelector('.secondary-hit')?.id)));details.innerHTML='<small>COSTA SUR</small><h2>'+r.name+'</h2><p>'+r.via+'</p><div class="alert'+(i===0||i===1?' alert-open':'')+'"><b>'+r.status+'</b>'+r.sector+'</div><p>'+r.info+'</p><small>'+r.date+'</small><a target="_blank" rel="noopener" href="'+r.src+'">'+(r.linkLabel||'Leer reporte')+'</a><hr>'+ (i===2?'<label>Acceso a Ilo <select onchange="changeAccess(this.value)"><option '+(iloWay.startsWith('El Fiscal')?'selected':'')+' value="'+routes[2].way+'">Por El Fiscal y Costanera (evitar)</option><option '+(iloWay.startsWith('Moquegua')?'selected':'')+' value="Moquegua, Perú">Por El Fiscal y Moquegua (recomendada PNP)</option><option '+(iloWay.startsWith('Mollendo')?'selected':'')+' value="Mollendo, Perú">Por Mollendo (Costanera · evitar)</option></select></label><p></p>':'')+'<strong>Playas de la zona</strong><small>Ubicaciones en Google Maps.</small><ul>'+beaches[i].map(beach=>'<li><a target="_blank" rel="noopener" href="'+beachLocation(r,beach)+'">'+beach+'</a> · <a class="route-link" target="_blank" rel="noopener" href="'+maps(routes[i],i===2?iloWay:routes[i].way,beach)+'">Ruta</a></li>').join('')+'</ul>';renderWeather(i)}
-let liveForecasts={}, forecastFetchedAt=null, forecastFetchFailed=false, selectedDate=null, metric=2, city=0;
+let liveForecasts={}, routeWeather={}, forecastFetchedAt=null, forecastFetchFailed=false, selectedDate=null, metric=2, city=0;
 const format=n=>Number.isFinite(n)?n.toLocaleString('es-PE',{maximumFractionDigits:1}):'—';
 const metricNames=['Máxima','Mínima','Probabilidad de lluvia','Lluvia acumulada'];
 const metricKeys=['max','min','chance','rain'];
@@ -113,12 +113,44 @@ function wxCondition(code){
   if([95,96,99].includes(code))return ['⛈️','Tormenta'];
   return ['—','Sin datos'];
 }
+function freshTime(t,hrs=2){const age=Date.now()-Date.parse(t||'');return Number.isFinite(age)&&age>=-15*60000&&age<=hrs*3600000}
+function peruStamp(t){return new Date(t).toLocaleString('es-PE',{timeZone:'America/Lima',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false})}
+function modelMoment(c){if(!c||typeof c.time!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(c.time)||!freshTime(c.time+'-05:00',2)||!Number.isFinite(c.code))return null;return c}
+function momentIcon(c){const [icon,label]=wxCondition(c.code);return [c.day===0&&c.code<=2?(c.code===0?'🌙':'☁️'):icon,c.day===0&&c.code===0?'Despejado':label]}
+function dayCondition(r){const [icon,desc]=wxCondition(Number.isFinite(r.day_code)?r.day_code:r.code);const wet=Number.isFinite(r.rain)&&r.rain>=.1;return [icon,desc+(Number.isFinite(r.day_code)&&r.day_code<=3&&wet?' · posibles lluvias':'')]}
+function currentPanel(entry,cityName){
+ const c=freshTime(entry?.fetched_at,2)?modelMoment(entry?.current):null;
+ const m=c?momentIcon(c):['—','Estimación actual no disponible'];
+ const ob=entry?.observation,obsOK=ob&&freshTime(ob.time,2)&&['SPQU','SPLO'].includes(ob.station);
+ const observations=obsOK?'<div class="obs"><strong>Observación de aeropuerto · '+ob.station+'</strong> · '+peruStamp(ob.time)+'<br>'+(ob.code===0?'Sin nubosidad significativa reportada':wxCondition(ob.code)[1])+(Number.isFinite(ob.temp)?' · '+format(ob.temp)+' °C':'')+'<br><small>Medición METAR del aeropuerto, no en la playa.</small></div>':'<div class="obs"><small>Sin observación local reciente integrada. La condición mostrada es una estimación de modelo, no una medición en directo.</small></div>';
+ return '<div class="wxnow"><div><small>Ahora · estimación del modelo'+(c?' · '+c.time.slice(11,16):'')+'</small><div class="nowtemp">'+(c&&Number.isFinite(c.temp)?format(c.temp)+'°':'—')+'</div><strong>'+m[1]+'</strong></div><span class="nowicon" aria-hidden="true">'+m[0]+'</span>'+(c?'<div class="nowdetail"><span>Nubosidad: '+format(c.cloud)+' %</span><span>Precipitación del intervalo: '+format(c.rain)+' mm</span></div>':'')+observations+'</div>';
+}
+function availableModels(entry,day){
+ const out=[];if(freshTime(entry?.fetched_at,6)&&day&&Number.isFinite(day.rain))out.push({name:'Open-Meteo',day,current:modelMoment(entry.current)});
+ for(const name of ['ECMWF','GFS']){const model=entry?.models?.[name],item=model?.items?.find(x=>x.date===day?.date);if(freshTime(model?.fetched_at,6)&&item&&Number.isFinite(item.rain))out.push({name,day:item,current:modelMoment(model.current)})}
+ return out;
+}
+function compareWeather(entry,day,today){
+ const rows=availableModels(entry,day);const amounts=rows.map(x=>x.day.rain);const lo=amounts.length?Math.min(...amounts):null,hi=amounts.length?Math.max(...amounts):null;
+ const info=rows.length>=2?'Rango previsto: '+format(lo)+'–'+format(hi)+' mm. '+(hi-lo>=2?'Los modelos discrepan en la cantidad de lluvia.':'Los modelos estiman cantidades próximas.'):'No hay suficientes modelos recientes para contrastar.';
+ const cards=['Open-Meteo','ECMWF','GFS'].map(name=>{const r=rows.find(x=>x.name===name),cond=r?(day.date===today&&r.current?momentIcon(r.current):dayCondition(r.day)):['—','Sin datos recientes'];return '<div><small>'+name+'</small><strong>'+cond[0]+' '+(r?format(r.day.rain)+' mm':'—')+'</strong><small>'+cond[1]+'</small></div>'}).join('');
+ return '<section class="wxcompare"><h3>Comparación de pronósticos</h3><small>Acumulado previsto del día seleccionado · '+(day.date===today?'Iconos del momento actual cuando disponibles':'Iconos de condición predominante diurna')+'</small><div class="wxcompare-grid">'+cards+'</div><small class="wxcompare-note">'+info+' Son modelos, no observaciones; Open-Meteo distribuye también ECMWF y GFS.</small></section>';
+}
+const roadWxNames={'Camaná':['El Pedregal'],'Mollendo':['La Joya'],'Ilo':['El Fiscal','Moquegua'],'Arequipa':[]};
+function routeForecasts(cityName,selectedDay,source=routeWeather){
+ return (roadWxNames[cityName]||[]).map(name=>({name,entry:source?.[name]})).map(({name,entry})=>({name,entry,day:entry?.items?.find(d=>d.date===selectedDay)})).filter(x=>freshTime(x.entry?.fetched_at,6)&&Number.isFinite(x.day?.rain)&&Number.isFinite(x.day?.chance));
+}
+function routeWxPanel(cityName,day){
+ const expected=roadWxNames[cityName]||[];if(!expected.length)return '';
+ const rows=routeForecasts(cityName,day.date);
+ return '<section class="wxroute"><strong>Clima en puntos de la ruta</strong><div class="wxroute-list">'+expected.map(name=>{const r=rows.find(x=>x.name===name);return '<span>'+name+' · '+(r?format(r.day.rain)+' mm · '+format(r.day.chance)+'% máx.':'sin dato reciente')+'</span>'}).join('')+'</div><small>Estimaciones puntuales; no representan toda la carretera ni confirman su transitabilidad.</small></section>';
+}
 function chooseDay(d){selectedDate=d;renderWeather(city);document.getElementById('wd-'+d)?.focus({preventScroll:true})}
 function chooseMetric(m){metric=m;renderWeather(city);document.getElementById('wm'+m)?.focus({preventScroll:true})}
 function changeWeatherCity(i){if(i===3)renderWeather(i);else selectRoute(i);document.getElementById('weatherCity')?.focus({preventScroll:true})}
 function setLiveForecasts(data){
   const oldToday=forecastFetchedAt?new Intl.DateTimeFormat('en-CA',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(forecastFetchedAt)):null;
-  liveForecasts=data?.sectors||{};forecastFetchedAt=data?.attempted_at||null;forecastFetchFailed=!data;
+  liveForecasts=data?.sectors||{};routeWeather=data?.route_weather||{};forecastFetchedAt=data?.attempted_at||null;forecastFetchFailed=!data;
   if(oldToday&&oldToday!==weatherToday())selectedDate=null;
   renderWeather(city);
 }
@@ -156,12 +188,12 @@ function renderWeather(i){
  let body;
  if(!current){body='<div class="wxhead"><label><h2>Pronóstico del tiempo</h2>'+citySelect+'</label><p>'+((forecastFetchedAt||forecastFetchFailed)?'Pronóstico actual no disponible. Consulta SENAMHI.':'Cargando pronóstico actualizado…')+'</p></div>';}
  else{
- const [icon,sky]=wxCondition(current.code);
- const buttons=data.map(r=>{const [em,desc]=wxCondition(r.code);return '<button type="button" id="wd-'+r.date+'" aria-pressed="'+(r.date===selectedDate)+'" onclick="chooseDay(\''+r.date+'\')" aria-label="'+dayLabel(r.date,true)+', '+desc+'"><span class="day-name">'+(r.date===today?'Hoy · ':'')+dayLabel(r.date)+'</span><span class="day-icon" aria-hidden="true">'+em+'</span><span class="day-desc">'+desc+'</span><span class="day-temp">'+format(r.max)+'° / '+format(r.min)+'°</span></button>'}).join('');
+ const [icon,sky]=dayCondition(current);
+ const buttons=data.map(r=>{const [em,desc]=dayCondition(r);return '<button type="button" id="wd-'+r.date+'" aria-pressed="'+(r.date===selectedDate)+'" onclick="chooseDay(\''+r.date+'\')" aria-label="'+dayLabel(r.date,true)+', '+desc+'"><span class="day-name">'+(r.date===today?'Hoy · ':'')+dayLabel(r.date)+'</span><span class="day-icon" aria-hidden="true">'+em+'</span><span class="day-desc">'+desc+'</span><span class="day-temp">'+format(r.max)+'° / '+format(r.min)+'°</span></button>'}).join('');
  const controls=[2,3].map(m=>'<button type="button" id="wm'+m+'" aria-pressed="'+(m===metric)+'" onclick="chooseMetric('+m+')">'+metricNames[m]+'</button>').join('');
  const unit=['°','°',' %',' mm'][metric],key=metricKeys[metric],scale=Math.max(metric===2?100:metric===3?5:30,...data.map(r=>Number.isFinite(r[key])?r[key]:0));
  const bars=data.map(r=>'<button type="button" aria-label="'+dayLabel(r.date,true)+', '+metricNames[metric]+', '+format(r[key])+unit+'" aria-pressed="'+(r.date===selectedDate)+'" onclick="chooseDay(\''+r.date+'\')">'+format(r[key])+unit+'<span class="bar" style="height:'+Math.max(2,80*(r[key]||0)/scale)+'px"></span>'+dayLabel(r.date).split(',')[0]+'</button>').join('');
- body=`<div class="wxhead"><label><h2>Pronóstico del tiempo</h2>${citySelect}</label><div class="wxhero" aria-live="polite"><div>${current.date===today?'Hoy · ':''}${dayLabel(current.date,true)}<br><strong>${format(current.max)}°</strong> máxima<br>${sky}</div><b aria-hidden="true">${icon}</b></div><div class="wxstats"><span>Mínima<strong>${format(current.min)} °C</strong></span><span>Prob. de lluvia<strong>${format(current.chance)} %</strong></span><span>Lluvia prevista<strong>${format(current.rain)} mm</strong></span></div></div><div class="wxbody"><strong>Pronóstico por día</strong><div class="wxdays">${buttons}</div>${hourlyForecast(entry,current,today)}<h3 style="font-size:19px;margin:20px 0 4px">Pronóstico de lluvia</h3><div class="metrics">${controls}</div><div class="bars">${bars}</div><small>${entry?.cached?'Pronóstico guardado · Open-Meteo temporalmente no disponible · ':stale?'Datos posiblemente desactualizados · ':''}Consulta del pronóstico: ${source} (Perú) · <a target="_blank" rel="noopener" href="https://open-meteo.com/">Open-Meteo</a> · pronóstico diario, no garantiza seguridad vial ni marítima.</small></div>`;
+ body=`<div class="wxhead"><label><h2>Pronóstico del tiempo</h2>${citySelect}</label>${currentPanel(entry,weatherCities[i])}<div class="wxday-summary"><strong>${icon} ${current.date===today?'Hoy · ':''}${dayLabel(current.date,true)} · ${sky}</strong>Resumen del día seleccionado (condición predominante durante las horas de luz cuando hay datos horarios)</div><div class="wxstats"><span>Máx. / mín.<strong>${format(current.max)}° / ${format(current.min)}°</strong></span><span>Prob. máxima de lluvia<strong>${format(current.chance)} %</strong></span><span>Acumulado previsto<strong>${format(current.rain)} mm</strong></span></div></div><div class="wxbody"><strong>Pronóstico por día</strong><div class="wxdays">${buttons}</div>${hourlyForecast(entry,current,today)}${compareWeather(entry,current,today)}${routeWxPanel(weatherCities[i],current)}<h3 style="font-size:19px;margin:20px 0 4px">Pronóstico de lluvia</h3><div class="metrics">${controls}</div><div class="bars">${bars}</div><small>${entry?.cached?'Pronóstico guardado · Open-Meteo temporalmente no disponible · ':stale?'Datos posiblemente desactualizados · ':''}Consulta del pronóstico: ${source} (Perú) · <a target="_blank" rel="noopener" href="https://open-meteo.com/">Open-Meteo</a> · <a target="_blank" rel="noopener" href="https://www.senamhi.gob.pe/mapas/mapa-estaciones-2/">Estaciones SENAMHI</a> · <a target="_blank" rel="noopener" href="https://www.gob.pe/9296-consultar-imagenes-de-satelite-senamhi">Satélite SENAMHI</a> · <a target="_blank" rel="noopener" href="https://meteorologia.corpac.gob.pe/app/Meteorologia/tiempo/tiempoactual.php">CORPAC</a>. El pronóstico no garantiza seguridad vial ni marítima.</small></div>`;
  }
  const previous=document.getElementById('wxhours'),oldScroll=previous?.scrollLeft,oldDate=previous?.closest('.wxhourly')?.dataset.day;
  document.getElementById('forecast').innerHTML=body;
@@ -260,7 +292,12 @@ selectRoute(0);
     let weather='No hay un pronóstico suficientemente reciente para calcular el índice. ';
     if(valid){
       // Editorial index, not a probability: access 30, alternative return 10, weather 25, beaches 25, official alerts 10.
-      const wx=25*Math.max(0,1-.45*day.chance/100-.55*Math.min(day.rain/7,1));
+      const modelAmounts=availableModels(entry,day).map(x=>x.day.rain).sort((a,b)=>a-b);
+      const median=modelAmounts.length?(modelAmounts[Math.floor((modelAmounts.length-1)/2)]+modelAmounts[Math.ceil((modelAmounts.length-1)/2)])/2:day.rain;
+      const wxValue=(chance,rain)=>25*Math.max(0,1-.45*chance/100-.55*Math.min(rain/7,1));
+      const coastWx=wxValue(day.chance,median);
+      const routeWx=routeForecasts(c.city,target,data?.route_weather);
+      const wx=routeWx.length ? .65*coastWx+.35*Math.min(coastWx,...routeWx.map(r=>wxValue(r.day.chance,r.day.rain))) : coastWx;
       const accessState=document.getElementById(c.accessId)?.closest('[data-access-state]')?.dataset.accessState||'unverified';
       const accessPoints={'confirmed-open':30,'reported-open':25.5,'normal-sector':22.5,'recommended-unverified':18,restricted:10.5,unverified:7.5,closed:0};
       const returnPoints={confirmed:10,partial:4,unconfirmed:0,closed:0};
@@ -274,13 +311,13 @@ selectRoute(0);
       note.dataset.factors='Vías y retorno '+Math.round(road)+'/40 · Clima '+Math.round(wx)+'/25 · Playas '+Math.round(beaches)+'/25 · Alertas '+alerts+'/10. ';
       const tone=color(score);scoreEl.textContent=score+'%';scoreEl.style.color=tone;grade.textContent=getGrade(score);grade.style.color='#172f36';grade.style.background=score<30?'#fee2e2':score<50?'#fff0dc':score<70?'#fff6d7':'#e3f2e5';
       meter.classList.remove('unavailable');meter.style.setProperty('--score',score+'%');meter.style.setProperty('--score-color',tone);meter.setAttribute('aria-label',score+' por ciento de conveniencia orientativa, '+getGrade(score));
-      weather='Para el 31 dic., Open-Meteo prevé '+Math.round(day.chance)+' % de probabilidad de lluvia y '+day.rain.toLocaleString('es-PE',{maximumFractionDigits:1})+' mm acumulados. ';
+      weather='Para el 31 dic., el pronóstico de la localidad indica '+Math.round(day.chance)+' % de probabilidad máxima de lluvia y '+format(day.rain)+' mm (Open-Meteo). '+(modelAmounts.length>1?'Los modelos disponibles estiman '+format(Math.min(...modelAmounts))+'–'+format(Math.max(...modelAmounts))+' mm. ':'Sin contraste suficiente de modelos. ')+(routeWx.length?'El índice también considera el pronóstico en '+routeWx.map(r=>r.name).join(' y ')+'. ':'Sin pronóstico reciente de puntos de carretera; se usa el de la localidad. ');
     }else{delete note.dataset.factors;scoreEl.textContent='—';scoreEl.style.color='';grade.textContent='Datos insuficientes';grade.style.background='#f1f3f3';meter.classList.add('unavailable');meter.setAttribute('aria-label','No hay índice por falta de pronóstico reciente')}
     const alert='El <a href="'+sources.senamhi+'" target="_blank" rel="noopener">aviso rojo regional de SENAMHI</a> hasta el 31 advierte lluvias, neblina y riesgo de nuevos deslizamientos; <a href="https://andina.pe/agencia/noticia-atencion-costa-sur-recibira-2027-lluvia-yo-llovizna-moderada-a-fuerte-1105677.aspx" target="_blank" rel="noopener">el pronóstico mantiene lluvias el 1 y 2 de enero</a>. ';
     copy.innerHTML=weather+alert+c.body;
     note.replaceChildren(document.createTextNode((note.dataset.factors||'')+'Evaluación para el 31/12/26 · Revisión editorial '+(c.review||review)+' · Índice por reglas orientativas, no probabilidad de seguridad. '+(valid&&entry.cached?'Pronóstico guardado. ':'')+'Carreteras y sanidad no sincronizadas en vivo. '));
     for(const [label,url] of c.sources){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent=label;note.append(a)}
-    note.title='Ponderación: acceso principal 30, retorno alternativo 10, clima 25, playas 25, avisos oficiales y salud pública 10. Las playas favorablemente evaluadas antes de un evento relevante reciben medio crédito; las no saludables, con datos antiguos o contradichos por alerta posterior no suman. Los avisos oficiales graves limitan la recomendación. Redondeo a 5 puntos, con topes preventivos. Índice editorial orientativo, no probabilidad de seguridad.';
+    note.title='Ponderación: acceso principal 30, retorno alternativo 10, clima 25 (mediana de acumulados disponibles y puntos de ruta), playas 25, avisos oficiales y salud pública 10. Las playas favorablemente evaluadas antes de un evento relevante reciben medio crédito; las no saludables, con datos antiguos o contradichos por alerta posterior no suman. Los avisos oficiales graves limitan la recomendación. Redondeo a 5 puntos, con topes preventivos. Índice editorial orientativo, no probabilidad de seguridad.';
   }
  }
  render(null);document.addEventListener('coast-data',e=>render(e.detail));

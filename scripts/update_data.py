@@ -4,35 +4,119 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
 from pathlib import Path
-import json, time, re, unicodedata, xml.etree.ElementTree as ET
+import json, time, re, unicodedata, math, xml.etree.ElementTree as ET
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from urllib.error import HTTPError, URLError
 
 SECTORS = {"Camaná":(-16.62,-72.71),"Mollendo":(-17.02,-72.01),"Ilo":(-17.64,-71.34),"Arequipa":(-16.409,-71.537)}
+ROAD_POINTS = {"El Pedregal":(-16.36261,-72.19126),"La Joya":(-16.4238,-71.81834),"El Fiscal":(-17.03111,-71.70724),"Moquegua":(-17.19417,-70.93333)}
 NOW = datetime.now(timezone.utc)
 # Last successful forecast from the published 28 Dec 2026 snapshot.
 WEATHER_SEED = json.loads('{"Camaná":{"items":[{"date":"2026-12-28","max":25.5,"min":22.8,"chance":100,"rain":4.7,"code":53},{"date":"2026-12-29","max":26.0,"min":23.0,"chance":100,"rain":3.8,"code":53},{"date":"2026-12-30","max":25.6,"min":23.4,"chance":100,"rain":7.3,"code":53},{"date":"2026-12-31","max":26.1,"min":23.5,"chance":94,"rain":5.7,"code":53},{"date":"2027-01-01","max":27.4,"min":23.7,"chance":61,"rain":0.9,"code":51},{"date":"2027-01-02","max":27.0,"min":23.6,"chance":78,"rain":2.7,"code":53},{"date":"2027-01-03","max":26.3,"min":22.7,"chance":18,"rain":1.2,"code":51}],"fetched_at":"2026-12-28T23:06:19.476829+00:00"},"Mollendo":{"items":[{"date":"2026-12-28","max":24.2,"min":22.5,"chance":100,"rain":10.4,"code":55},{"date":"2026-12-29","max":25.0,"min":22.5,"chance":100,"rain":12.1,"code":80},{"date":"2026-12-30","max":25.7,"min":22.7,"chance":100,"rain":6.4,"code":55},{"date":"2026-12-31","max":25.5,"min":23.3,"chance":94,"rain":6.6,"code":53},{"date":"2027-01-01","max":26.3,"min":23.5,"chance":76,"rain":1.8,"code":51},{"date":"2027-01-02","max":26.3,"min":22.6,"chance":82,"rain":3.0,"code":51},{"date":"2027-01-03","max":26.3,"min":22.1,"chance":39,"rain":1.2,"code":51}],"fetched_at":"2026-12-28T23:06:19.476829+00:00"},"Ilo":{"items":[{"date":"2026-12-28","max":25.7,"min":23.8,"chance":80,"rain":2.4,"code":53},{"date":"2026-12-29","max":26.0,"min":23.9,"chance":46,"rain":3.6,"code":53},{"date":"2026-12-30","max":26.8,"min":24.1,"chance":49,"rain":0.2,"code":51},{"date":"2026-12-31","max":26.8,"min":24.3,"chance":22,"rain":0.6,"code":51},{"date":"2027-01-01","max":27.2,"min":24.4,"chance":10,"rain":0.0,"code":45},{"date":"2027-01-02","max":27.5,"min":24.1,"chance":8,"rain":0.0,"code":45},{"date":"2027-01-03","max":28.0,"min":23.7,"chance":6,"rain":0.0,"code":3}],"fetched_at":"2026-12-28T23:06:19.476829+00:00"},"Arequipa":{"items":[{"date":"2026-12-28","max":22.9,"min":12.9,"chance":14,"rain":0.0,"code":3},{"date":"2026-12-29","max":24.4,"min":13.7,"chance":91,"rain":1.1,"code":51},{"date":"2026-12-30","max":24.0,"min":12.7,"chance":55,"rain":3.4,"code":55},{"date":"2026-12-31","max":23.6,"min":10.6,"chance":55,"rain":2.6,"code":53},{"date":"2027-01-01","max":23.9,"min":12.7,"chance":37,"rain":0.6,"code":51},{"date":"2027-01-02","max":25.1,"min":13.4,"chance":20,"rain":0.0,"code":3},{"date":"2027-01-03","max":25.3,"min":13.7,"chance":20,"rain":0.0,"code":3}],"fetched_at":"2026-12-28T23:06:19.476829+00:00"}}')
 def get(url):
     with urlopen(Request(url,headers={"User-Agent":"PlayasArequipa/1.0 (public information)"}),timeout=20) as r:
         return r.read(4_000_000)
-def weather_all():
-    q=urlencode({"latitude":",".join(str(coords[0]) for coords in SECTORS.values()),"longitude":",".join(str(coords[1]) for coords in SECTORS.values()),"daily":"temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,weather_code","hourly":"precipitation_probability,precipitation,weather_code,is_day","timezone":"America/Lima","forecast_days":7})
-    result=json.loads(get("https://api.open-meteo.com/v1/forecast?"+q))
-    if not isinstance(result,list) or len(result)!=len(SECTORS):
+def finite(value):
+    return isinstance(value,(int,float)) and not isinstance(value,bool) and math.isfinite(value)
+
+def multi_weather(locations, model=None):
+    q={"latitude":",".join(str(coords[0]) for coords in locations.values()),
+       "longitude":",".join(str(coords[1]) for coords in locations.values()),
+       "daily":"temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code",
+       "hourly":"precipitation,weather_code,is_day,cloud_cover,temperature_2m",
+       "current":"temperature_2m,weather_code,is_day,cloud_cover,precipitation",
+       "timezone":"America/Lima","forecast_days":7,"cell_selection":"land"}
+    if model:
+        q["models"]=model
+    else:
+        q["daily"]+=",precipitation_probability_max"
+        q["hourly"]+=",precipitation_probability"
+    result=json.loads(get("https://api.open-meteo.com/v1/forecast?"+urlencode(q)))
+    if not isinstance(result,list) or len(result)!=len(locations):
         raise ValueError("Unexpected multi-location forecast")
     forecasts={}
-    for city, response in zip(SECTORS,result):
+    for city,response in zip(locations,result):
         try:
-            d=response["daily"]
-            daily=[{"date":date,"max":d["temperature_2m_max"][i],"min":d["temperature_2m_min"][i],"chance":d["precipitation_probability_max"][i],"rain":d["precipitation_sum"][i],"code":d["weather_code"][i]} for i,date in enumerate(d["time"])]
-        except (KeyError,TypeError,IndexError):
+            d=response["daily"]; h=response.get("hourly",{})
+            def at(series, name, i):
+                vals=series.get(name,[])
+                return vals[i] if i<len(vals) else None
+            hourly=[{"time":stamp,"chance":at(h,"precipitation_probability",i),"rain":at(h,"precipitation",i),"code":at(h,"weather_code",i),"day":at(h,"is_day",i),"cloud":at(h,"cloud_cover",i),"temp":at(h,"temperature_2m",i)} for i,stamp in enumerate(h.get("time",[])) if isinstance(stamp,str)]
+            daily=[]
+            for i,day in enumerate(d["time"]):
+                daylight=[row for row in hourly if row["time"].startswith(day+"T") and row["day"]==1 and finite(row["code"])]
+                codes=Counter(row["code"] for row in daylight)
+                dry=Counter({k:v for k,v in codes.items() if k in (0,1,2,3)})
+                code=(dry.most_common(1)[0][0] if dry and sum(dry.values())>len(daylight)/2 else codes.most_common(1)[0][0]) if codes else at(d,"weather_code",i)
+                wet_hours=sum(1 for row in daylight if finite(row["rain"]) and row["rain"]>=.1)
+                daily.append({"date":day,"max":at(d,"temperature_2m_max",i),"min":at(d,"temperature_2m_min",i),"chance":at(d,"precipitation_probability_max",i),"rain":at(d,"precipitation_sum",i),"code":at(d,"weather_code",i),"day_code":code,"wet_hours":wet_hours if daylight else None,"day_hours":len(daylight)})
+            c=response.get("current",{})
+            current={"time":c.get("time"),"temp":c.get("temperature_2m"),"code":c.get("weather_code"),"day":c.get("is_day"),"cloud":c.get("cloud_cover"),"rain":c.get("precipitation")}
+            if not isinstance(current["time"],str) or not finite(current["code"]):current=None
+            forecasts[city]={"items":daily,"hourly":hourly,"current":current}
+        except (KeyError,TypeError,IndexError,AttributeError,ValueError):
             continue
-        hourly=[]
+    return forecasts
+
+def fetch_model(model):
+    try:
+        return multi_weather(SECTORS,model)
+    except Exception as e:
+        print(model,type(e).__name__,str(e)[:200])
+        return {}
+
+def metar_observations():
+    stations={"SPQU":"Arequipa","SPLO":"Ilo"}
+    try:
+        rows=json.loads(get("https://aviationweather.gov/api/data/metar?"+urlencode({"ids":",".join(stations),"format":"json","hours":3})))
+    except Exception as e:
+        print("METAR",type(e).__name__,str(e)[:200]);return {}
+    output={}
+    if not isinstance(rows,list):return output
+    for row in rows:
         try:
-            h=response["hourly"]
-            hourly=[{"time":stamp,"chance":h["precipitation_probability"][i],"rain":h["precipitation"][i],"code":h["weather_code"][i],"day":h["is_day"][i]} for i,stamp in enumerate(h["time"]) if isinstance(stamp,str)]
-        except (KeyError,TypeError,IndexError):
-            pass
-        forecasts[city]={"items":daily,"hourly":hourly}
+            city=stations.get(row.get("icaoId"))
+            if not city:continue
+            stamp=row.get("obsTime")
+            if finite(stamp): observed=datetime.fromtimestamp(stamp,timezone.utc)
+            else: observed=datetime.fromisoformat(str(row.get("reportTime","")).replace("Z","+00:00"))
+            if observed.tzinfo is None:observed=observed.replace(tzinfo=timezone.utc)
+            if not NOW-timedelta(hours=2)<=observed<=NOW+timedelta(minutes=10):continue
+            if city in output and output[city]["time"]>=observed.isoformat():continue
+            wx=str(row.get("wxString") or "").upper()
+            cloud=row.get("clouds") or []
+            covers={str(layer.get("cover","")).upper() for layer in cloud if isinstance(layer,dict)}
+            raw=str(row.get("rawOb",""))
+            if "TS" in wx: condition="Tormenta";code=95
+            elif "RA" in wx: condition="Lluvia";code=61
+            elif "DZ" in wx: condition="Llovizna";code=51
+            elif "FG" in wx or "BR" in wx:condition="Neblina";code=45
+            elif "OVC" in covers: condition="Cubierto";code=3
+            elif "BKN" in covers: condition="Mayormente nublado";code=3
+            elif covers.intersection({"SCT","FEW"}):condition="Parcialmente nublado";code=2
+            elif covers.intersection({"CLR","SKC","NSC","NCD"}) or " CAVOK" in raw:condition="Sin nubosidad significativa reportada";code=0
+            else:condition="Condición del cielo no especificada";code=None
+            output[city]={"station":row["icaoId"],"time":observed.isoformat(),"temp":row.get("temp") if finite(row.get("temp")) else None,"code":code,"condition":condition}
+        except (ValueError,TypeError,OverflowError,AttributeError,KeyError):
+            continue
+    return output
+
+def weather_all():
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        primary=pool.submit(multi_weather,{**SECTORS,**ROAD_POINTS})
+        ecmwf=pool.submit(fetch_model,"ecmwf_ifs025")
+        gfs=pool.submit(fetch_model,"ncep_gfs_global")
+        obs=pool.submit(metar_observations)
+        try: forecasts=primary.result()
+        except Exception as e:
+            print("Open-Meteo",type(e).__name__,str(e)[:200]);forecasts={}
+        model_results={"ECMWF":ecmwf.result(),"GFS":gfs.result()}
+        observations=obs.result()
+    for city in forecasts:
+        if city in SECTORS:
+            forecasts[city]["models"]={name:{"items":model[city]["items"],"current":model[city].get("current"),"fetched_at":NOW.isoformat()} for name,model in model_results.items() if city in model}
+            forecasts[city]["observation"]=observations.get(city)
     return forecasts
 # RSS search results can match article bodies rather than headlines, or the
 # city name only in a related link. Require both a local reference and a
@@ -117,7 +201,7 @@ def fetch():
             hourly_at=NOW.isoformat() if hourly else prior.get("hourly_fetched_at")
             if not hourly:
                 hourly=[h for h in prior.get("hourly",[]) if h.get("time","")[:10]>=local_date]
-            weather_state[city]={"items":items,"fetched_at":NOW.isoformat(),"hourly":hourly,"hourly_fetched_at":hourly_at,"hourly_cached":bool(hourly and not fresh.get("hourly"))}
+            weather_state[city]={"items":items,"fetched_at":NOW.isoformat(),"hourly":hourly,"hourly_fetched_at":hourly_at,"hourly_cached":bool(hourly and not fresh.get("hourly")),"current":fresh.get("current"),"models":fresh.get("models",{}),"observation":fresh.get("observation")}
             entry["weather"]={"ok":True,"cached":False,**weather_state[city]}
         except Exception as e:
             print(city,"weather",type(e).__name__,str(e)[:200])
@@ -146,6 +230,7 @@ def fetch():
             if cached:
                 state[city]={**cached,"items":items}
         data["sectors"][city]=entry
+    data["route_weather"]={name:{"items":fresh_weather[name]["items"],"current":fresh_weather[name].get("current"),"fetched_at":NOW.isoformat()} for name in ROAD_POINTS if name in fresh_weather}
     state["_weather"]=weather_state
     Path(".state").mkdir(exist_ok=True)
     Path(".state/last-good.json").write_text(json.dumps(state,ensure_ascii=False,indent=2))
