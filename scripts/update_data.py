@@ -102,6 +102,59 @@ def metar_observations():
             continue
     return output
 
+
+SENAMHI_WIS = "https://wis.senamhi.gob.pe/oapi/collections/urn%3Awmo%3Amd%3Ape-senamhi%3Asynop-hourly/items"
+def senamhi_read(city, coords, payload):
+    """Read recent nearby station GeoJSON observations; do not infer dry weather from missing rain."""
+    lat, lon = coords
+    reports={}
+    for feature in payload.get("features",[]):
+        try:
+            p=feature["properties"]; xy=feature["geometry"]["coordinates"]
+            station=p["wigos_station_identifier"]
+            if not isinstance(station,str) or not re.fullmatch(r"[0-9A-Za-z-]{3,80}",station):continue
+            if not all(finite(v) for v in xy[:2]):continue
+            distance=111.2*math.hypot(xy[1]-lat,(xy[0]-lon)*math.cos(math.radians(lat)))
+            if distance>15:continue
+            # Do not use inland mountain stations as representative of coastal weather.
+            if city!="Arequipa" and len(xy)>2 and finite(xy[2]) and xy[2]>250:continue
+            stamp=datetime.fromisoformat(str(p["phenomenonTime"]).replace("Z","+00:00"))
+            if stamp.tzinfo is None or not NOW-timedelta(hours=2)<=stamp<=NOW+timedelta(minutes=5):continue
+            value=p.get("value")
+            if not finite(value):continue
+            units=str(p.get("units","")).strip().casefold()
+            name=p.get("name")
+            key=(station,stamp)
+            obs=reports.setdefault(key,{"station":station,"time":stamp.isoformat(),"distance_km":round(distance,1)})
+            if name=="air_temperature" and units in ("celsius","degree celsius","degrees celsius","°c","degc","c"):
+                if -15<=value<=50:obs["temp"]=round(value,1)
+            elif name=="air_temperature" and units in ("kelvin","k"):
+                if 258<=value<=323:obs["temp"]=round(value-273.15,1)
+            elif name in ("cloud_cover","total_cloud_cover","cloud_cover_total") and units in ("%","percent","percentage"):
+                if 0<=value<=100:obs["cloud"]=round(value)
+            # No interpretation of unqualified precipitation periods or weather-code tables.
+        except (KeyError,TypeError,ValueError,IndexError,AttributeError,OverflowError):
+            continue
+    usable=[(k,v) for k,v in reports.items() if "temp" in v or "cloud" in v]
+    if not usable:return {"ok":False,"reason":"no_recent"}
+    _,best=min(usable,key=lambda kv:(-int("cloud" in kv[1]),kv[1]["distance_km"],-kv[0][1].timestamp()))
+    return {"ok":True,**best}
+def senamhi_city(city,coords):
+    lat,lon=coords
+    try:
+        query={"f":"json","bbox":f"{lon-.15},{lat-.15},{lon+.15},{lat+.15}","datetime":(NOW-timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")+"/"+NOW.strftime("%Y-%m-%dT%H:%M:%SZ"),"limit":500}
+        data=json.loads(get(SENAMHI_WIS+"?"+urlencode(query)))
+        if not isinstance(data,dict) or not isinstance(data.get("features"),list):raise ValueError("Unexpected GeoJSON")
+        result=senamhi_read(city,coords,data)
+        print("SENAMHI",city,"rows",len(data["features"]),"status",result.get("reason","recent"))
+        return result
+    except Exception as e:
+        print("SENAMHI",city,type(e).__name__,str(e)[:160])
+        return {"ok":False,"reason":"unavailable"}
+def senamhi_all():
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return dict(zip(SECTORS,pool.map(senamhi_city,SECTORS,SECTORS.values())))
+
 def weather_all():
     with ThreadPoolExecutor(max_workers=4) as pool:
         primary=pool.submit(multi_weather,{**SECTORS,**ROAD_POINTS})
@@ -189,8 +242,9 @@ def fetch():
     except Exception as e:
         print("Open-Meteo",type(e).__name__,str(e)[:200])
         fresh_weather={}
+    senamhi=senamhi_all()
     for city in SECTORS:
-        entry={}
+        entry={"senamhi":senamhi.get(city,{"ok":False,"reason":"unavailable"})}
         try:
             fresh=fresh_weather.get(city,{})
             items=fresh.get("items",[])

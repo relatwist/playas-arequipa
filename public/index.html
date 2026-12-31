@@ -44,6 +44,7 @@ table{border-collapse:collapse;width:100%;margin:12px 0}td,th{text-align:left;pa
 .wxroute{margin:12px 0 20px}.wxroute strong{font-size:14px}.wxroute-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.wxroute-list span{border:1px solid #ffffff2a;border-radius:6px;padding:5px 8px;font-size:12px}
 .wxsource-links{font-size:12px;line-height:1.6}.wxnow a,.wxhead a{color:#d5edec}
 @media(max-width:540px){.wxnow{padding:12px;gap:10px}.wxnow .nowdetail{gap:7px 13px}.wxnow-models .model-mini{padding:7px 5px}.wxnow-models .model-mini b{font-size:11px}.wxnow-models .model-mini span{font-size:11px}.wxhead .wxstats span{padding:8px 5px;font-size:11px}.wxhead .wxstats strong{font-size:15px}.wxcompare-grid>div{padding:7px 5px}.wxcompare-grid strong{font-size:15px}.wxcompare-grid small{font-size:11px}}
+.senamhi-ob{background:#dcf6eb16;border:1px solid #c4f0db55!important;border-radius:10px;padding:12px!important;line-height:1.5}.senamhi-ob a{font-size:12px;color:#d8f8e9!important;text-decoration:underline}.senamhi-ob strong{font-size:14px}.wxnow .nowdetail{padding-top:5px}.wxnow .nowicon{opacity:.9}
 </style><header class="site-header"><div class="site-brand"><details class="site-menu" id="site-menu"><summary aria-label="Menú de navegación"><span class="menu-icon" aria-hidden="true"></span></summary><nav aria-label="Secciones de la página"><a href="#maps">Mapas</a><a href="#forecast">Clima</a><a href="#live-news-section">Noticias</a><a href="#recommendations">Recomendaciones</a></nav></details><strong>Costa Sur News</strong></div><a class="official-alerts" href="https://alertasviales.sutran.gob.pe/" target="_blank" rel="noopener">Alertas SUTRAN ↗</a></header><main><div class="top-update"><time id="top-updated" aria-live="polite">Consultando última actualización…</time><span>Clima y noticias</span></div><h1>Arequipa y la costa sur</h1><p class="sub">Viaja informado y evita riesgos innecesarios. Reunimos información vial, climática y sanitaria para ayudarte a elegir tu próximo destino.</p>
 
 <div id="maps"><h2>Mapa de carreteras</h2><div class="tabs" aria-label="Escala del mapa"><button id="regionBtn" aria-controls="regional" aria-pressed="true" onclick="mapMode(false)">Playas y accesos locales</button><button id="limaBtn" aria-controls="corridor" aria-pressed="false" onclick="mapMode(true)">Lima–Arequipa</button></div></div>
@@ -148,17 +149,35 @@ function modelMoment(c){if(!c||typeof c.time!=='string'||!/^\d{4}-\d{2}-\d{2}T\d
 function momentIcon(c){const [icon,label]=wxCondition(c.code);return [c.day===0&&c.code<=2?(c.code===0?'🌙':'☁️'):icon,c.day===0&&c.code===0?'Despejado':label]}
 function dayCondition(r){const [icon,desc]=wxCondition(Number.isFinite(r.day_code)?r.day_code:r.code);const wet=Number.isFinite(r.rain)&&r.rain>=.1;return [icon,desc+(Number.isFinite(r.day_code)&&r.day_code<=3&&wet?' · posibles lluvias':'')]}
 const wxModelLabel=name=>({'Open-Meteo':'Open-Meteo','ECMWF':'Modelo europeo','GFS':'Modelo estadounidense'}[name]||name);
+const officialForecasts={'Camaná':'04&localidad=0169','Mollendo':'04&localidad=0157','Ilo':'18&localidad=0009','Arequipa':'04&localidad=0018'};
+function senamhiBox(cityName){
+ const s=liveForecasts[cityName]?.senamhi;
+ const valid=s?.ok&&freshTime(s.time,2)&&Number.isFinite(s.distance_km)&&s.distance_km<=15;
+ const url='https://www.senamhi.gob.pe/?dp='+officialForecasts[cityName]+'&p=pronostico-detalle';
+ const values=valid?[(Number.isFinite(s.temp)?format(s.temp)+' °C':null),(Number.isFinite(s.cloud)?'Nubosidad observada: '+format(s.cloud)+' %':null)].filter(Boolean):[];
+ return '<div class="obs senamhi-ob"><strong>SENAMHI · Observación local</strong><div>'+ (valid&&values.length?values.join(' · ')+'<br><small>Medición de estación a '+format(s.distance_km)+' km · '+peruStamp(s.time)+'. No confirma lluvia en la playa.</small>':'<small>'+(s?.reason==='no_recent'?'Sin mediciones recientes de una estación cercana.':'No se pudo obtener una medición local reciente.')+'</small>')+'</div><a href="'+url+'" target="_blank" rel="noopener">Pronóstico oficial de '+cityName+' ↗</a> · <a href="https://www.senamhi.gob.pe/mapas/mapa-estaciones-2/" target="_blank" rel="noopener">Estaciones</a></div>';
+}
 function currentPanel(entry,cityName){
  const c=freshTime(entry?.fetched_at,2)?modelMoment(entry?.current):null;
- const m=c?momentIcon(c):['—','Estimación actual no disponible'];
  const nowModels=[{name:'Open-Meteo',current:c},...['ECMWF','GFS'].map(name=>({name,current:freshTime(entry?.models?.[name]?.fetched_at,2)?modelMoment(entry.models[name].current):null}))].filter(x=>x.current);
- const wetNow=nowModels.filter(x=>x.current.code>=51&&x.current.code<=99||Number.isFinite(x.current.rain)&&x.current.rain>=.1).length;
- const dryNow=nowModels.length-wetNow;
- const disagreement=nowModels.length>=2&&wetNow>0&&dryNow>0;
- const nowCompare=nowModels.length>1?'<div class="wxnow-models"><span class="model-heading">'+(disagreement?'Los modelos discrepan sobre la lluvia actual.':'Contraste de modelos en este momento')+'</span>'+nowModels.map(x=>'<div class="model-mini"><b>'+wxModelLabel(x.name)+'</b><span>'+momentIcon(x.current)[0]+' '+momentIcon(x.current)[1]+(Number.isFinite(x.current.rain)?' · '+format(x.current.rain)+' mm':'')+'</span></div>').join('')+'</div>':'';
  const ob=entry?.observation,obsOK=ob&&freshTime(ob.time,2)&&['SPQU','SPLO'].includes(ob.station);
- const observations=obsOK?'<div class="obs"><strong>Observación del aeropuerto de '+(ob.station==='SPQU'?'Arequipa':'Ilo')+'</strong> · '+peruStamp(ob.time)+'<br>'+(ob.code===0?'Sin nubosidad significativa reportada':wxCondition(ob.code)[1])+(Number.isFinite(ob.temp)?' · '+format(ob.temp)+' °C':'')+'<br><small>Medición del aeropuerto, no en la playa.</small></div>':'<div class="obs"><small>Sin observación local reciente integrada. La condición mostrada es una estimación de modelo, no una medición en directo.</small></div>';
- return '<div class="wxnow"><div><small>Ahora · estimación del modelo'+(c?' · '+c.time.slice(11,16):'')+'</small><div class="nowtemp">'+(c&&Number.isFinite(c.temp)?format(c.temp)+'°':'—')+'</div><strong>'+(disagreement?'Condición incierta · '+m[1]+' (modelo principal)':m[1])+'</strong></div><span class="nowicon" aria-hidden="true">'+m[0]+'</span>'+(c?'<div class="nowdetail"><span>Nubosidad: '+format(c.cloud)+' %</span><span>Precipitación del intervalo: '+format(c.rain)+' mm</span></div>':'')+nowCompare+observations+'</div>';
+ const official=liveForecasts[cityName]?.senamhi,officialOK=official?.ok&&freshTime(official.time,2)&&Number.isFinite(official.distance_km)&&official.distance_km<=15;
+ const hasCloud=officialOK&&Number.isFinite(official.cloud);
+ const hasTemp=officialOK&&Number.isFinite(official.temp);
+ const hasAirport=obsOK&&Number.isFinite(ob.code);
+ const hasObs=hasCloud||hasTemp||hasAirport;
+ const weak=c&&[51,53,55].includes(c.code)&&Number.isFinite(c.rain)&&c.rain<=.1&&Number.isFinite(c.cloud)&&c.cloud>=75;
+ const estimate=weak?['☁️','Nublado · posible llovizna']:c?momentIcon(c):['—','Sin estimación reciente'];
+ const wet=nowModels.filter(x=>x.current.code>=51&&x.current.code<=99||Number.isFinite(x.current.rain)&&x.current.rain>=.1).length;
+ const disagreement=nowModels.length>=2&&wet>0&&wet<nowModels.length;
+ const obsSky=hasCloud?(official.cloud>=75?['☁️','Nubosidad alta observada']:official.cloud>=25?['⛅','Nubosidad parcial observada']:['🌤️','Poca nubosidad observada']):hasAirport?wxCondition(ob.code):null;
+ const mainLabel=obsSky?obsSky[1]:hasObs?'Condición del cielo sin verificar':'Tiempo actual sin medición verificada';
+ const mainIcon=obsSky?obsSky[0]:'—';
+ const temp=hasTemp?official.temp:obsOK&&Number.isFinite(ob.temp)?ob.temp:c?.temp;
+ const tempSource=hasTemp?'SENAMHI':obsOK&&Number.isFinite(ob.temp)?'Aeropuerto':'Temperatura estimada';
+ const compare=nowModels.length?'<div class="wxnow-models"><span class="model-heading">'+(disagreement?'Los modelos discrepan sobre la lluvia.':'Estimaciones para esta hora')+'</span>'+nowModels.map(x=>'<div class="model-mini"><b>'+wxModelLabel(x.name)+'</b><span>'+momentIcon(x.current)[0]+' '+momentIcon(x.current)[1]+' (previsto)'+(Number.isFinite(x.current.rain)?' · '+format(x.current.rain)+' mm':'')+'</span></div>').join('')+'</div>':'';
+ const airport=obsOK?'<div class="obs"><strong>Observación del aeropuerto</strong> · '+peruStamp(ob.time)+'<br>'+ (hasAirport?wxCondition(ob.code)[1]:'Condición no indicada')+'<small> · No corresponde necesariamente a la playa.</small></div>':'';
+ return '<div class="wxnow"><div><small>Tiempo actual · '+tempSource+'</small><div class="nowtemp">'+(Number.isFinite(temp)?format(temp)+'°':'—')+'</div><strong>'+mainLabel+'</strong></div><span class="nowicon" aria-hidden="true">'+mainIcon+'</span>'+senamhiBox(cityName)+airport+'<div class="nowdetail"><span><b>Pronóstico de esta hora:</b> '+estimate[0]+' '+estimate[1]+'</span>'+(c&&Number.isFinite(c.rain)?'<span>Precipitación prevista: '+format(c.rain)+' mm</span>':'')+'</div>'+compare+'<div class="obs"><small>Una probabilidad o una lluvia prevista no confirma que esté lloviendo en este momento.</small></div></div>';
 }
 function availableModels(entry,day){
  const out=[];if(freshTime(entry?.fetched_at,6)&&day&&Number.isFinite(day.rain))out.push({name:'Open-Meteo',day,current:modelMoment(entry.current)});
@@ -221,7 +240,7 @@ function renderWeather(i){
  const source=actualWeatherTime?new Date(actualWeatherTime).toLocaleString('es-PE',{timeZone:'America/Lima',dateStyle:'medium',timeStyle:'short'}):'';
  const citySelect='<select id="weatherCity" aria-label="Localidad del pronóstico" onchange="changeWeatherCity(Number(this.value))">'+[3,1,0,2].map(k=>'<option value="'+k+'" '+(i===k?'selected':'')+'>'+weatherCities[k]+'</option>').join('')+'</select>';
  let body;
- if(!current){body='<div class="wxhead"><label><h2>Pronóstico del tiempo</h2>'+citySelect+'</label><p>'+((forecastFetchedAt||forecastFetchFailed)?'Pronóstico actual no disponible. Consulta SENAMHI.':'Cargando pronóstico actualizado…')+'</p></div>';}
+ if(!current){body='<div class="wxhead"><label><h2>Pronóstico del tiempo</h2>'+citySelect+'</label>'+senamhiBox(weatherCities[i])+'<p>'+((forecastFetchedAt||forecastFetchFailed)?'Pronóstico actual no disponible. Consulta SENAMHI.':'Cargando pronóstico actualizado…')+'</p></div>';}
  else{
  const [icon,sky]=dayCondition(current);
  const buttons=data.map(r=>{const [em,desc]=dayCondition(r);return '<button type="button" id="wd-'+r.date+'" aria-pressed="'+(r.date===selectedDate)+'" onclick="chooseDay(\''+r.date+'\')" aria-label="'+dayLabel(r.date,true)+', '+desc+'"><span class="day-name">'+(r.date===today?'Hoy · ':'')+dayLabel(r.date)+'</span><span class="day-icon" aria-hidden="true">'+em+'</span><span class="day-desc">'+desc+'</span><span class="day-temp">'+format(r.max)+'° / '+format(r.min)+'°</span></button>'}).join('');
