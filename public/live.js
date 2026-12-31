@@ -145,7 +145,7 @@
  map.querySelector('#aticoMap path[stroke=transparent]')?.setAttribute('pointer-events','none');
  const tips=[
   ['#trunk','Arequipa – KM 48','Conducir con precaución. No se localizaron incidencias específicas en la revisión del 30 dic. Consulta SUTRAN antes de salir.','unknown'],
-  ['#r1','Arequipa – Camaná','El reporte ACP del 29 dic registra tránsito restablecido en km 832–838 el 26 dic. Recorrido completo y accesos a playas sin verificar; precaución por lluvias.','caution'],
+  ['#r1','Arequipa – Camaná','Sin nuevos cierres específicos localizados al 31 dic. El reporte ACP del 29 dic registra tránsito restablecido en km 832–838. Conduce con precaución y confirma el paso vigente.','unknown'],
   ['#r0','Arequipa – Mollendo','Accesos por Guerreros y Matarani–Mollendo habilitados según Diario Correo, 30 dic. 8:05 p. m. Conduce con precaución: GERESA advierte riesgo de nuevos derrumbes. Confirma el paso vigente.','unknown'],
   ['#inland','KM 48 – El Fiscal','Conducir con precaución. No se localizaron incidencias específicas en la revisión del 30 dic. Consulta SUTRAN antes de salir.','unknown'],
   ['#iloCoast','Punta de Bombón – Ilo','Evitar por alerta PNP del 30 dic.: afectaciones km 200–227 y cierre reportado el 27 dic. en Calaveritas. No implica cierre total de toda la ruta.','closed'],
