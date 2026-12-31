@@ -45,6 +45,7 @@ table{border-collapse:collapse;width:100%;margin:12px 0}td,th{text-align:left;pa
 .wxsource-links{font-size:12px;line-height:1.6}.wxnow a,.wxhead a{color:#d5edec}
 @media(max-width:540px){.wxnow{padding:12px;gap:10px}.wxnow .nowdetail{gap:7px 13px}.wxnow-models .model-mini{padding:7px 5px}.wxnow-models .model-mini b{font-size:11px}.wxnow-models .model-mini span{font-size:11px}.wxhead .wxstats span{padding:8px 5px;font-size:11px}.wxhead .wxstats strong{font-size:15px}.wxcompare-grid>div{padding:7px 5px}.wxcompare-grid strong{font-size:15px}.wxcompare-grid small{font-size:11px}}
 .senamhi-ob{background:#dcf6eb16;border:1px solid #c4f0db55!important;border-radius:10px;padding:12px!important;line-height:1.5}.senamhi-ob a{font-size:12px;color:#d8f8e9!important;text-decoration:underline}.senamhi-ob strong{font-size:14px}.wxnow .nowdetail{padding-top:5px}.wxnow .nowicon{opacity:.9}
+.wxhead .wxday-summary p{font-size:14px;line-height:1.6;color:#f0fbfb;margin:8px 0 10px}.wxhead .wxstats{grid-template-columns:repeat(2,minmax(0,1fr))}.wxhead .wxnow>div:first-child{grid-column:1/-1}.wxhead .wxnow>div:first-child small{display:block;margin-top:5px}
 </style><header class="site-header"><div class="site-brand"><details class="site-menu" id="site-menu"><summary aria-label="Menú de navegación"><span class="menu-icon" aria-hidden="true"></span></summary><nav aria-label="Secciones de la página"><a href="#maps">Mapas</a><a href="#forecast">Clima</a><a href="#live-news-section">Noticias</a><a href="#recommendations">Recomendaciones</a></nav></details><strong>Costa Sur News</strong></div><a class="official-alerts" href="https://alertasviales.sutran.gob.pe/" target="_blank" rel="noopener">Alertas SUTRAN ↗</a></header><main><div class="top-update"><time id="top-updated" aria-live="polite">Consultando última actualización…</time><span>Clima y noticias</span></div><h1>Arequipa y la costa sur</h1><p class="sub">Viaja informado y evita riesgos innecesarios. Reunimos información vial, climática y sanitaria para ayudarte a elegir tu próximo destino.</p>
 
 <div id="maps"><h2>Mapa de carreteras</h2><div class="tabs" aria-label="Escala del mapa"><button id="regionBtn" aria-controls="regional" aria-pressed="true" onclick="mapMode(false)">Playas y accesos locales</button><button id="limaBtn" aria-controls="corridor" aria-pressed="false" onclick="mapMode(true)">Lima–Arequipa</button></div></div>
@@ -228,31 +229,36 @@ function hourlyForecast(entry,current,today){
 }
 function scrollHours(direction){const view=document.getElementById('wxhours');if(view)view.scrollBy({left:direction*Math.max(240,view.clientWidth*.75),behavior:'smooth'})}
 
+function escapeWeather(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function officialIcon(description){
+ const d=(description||'').toLowerCase();
+ if(/tormenta/.test(d))return ['⛈️','Tormenta prevista'];
+ if(/lluvia|llovizna|chubasco/.test(d))return ['🌦️','Posibles precipitaciones'];
+ if(/despejado|soleado|nubes dispersas/.test(d)&&/nublado|cubierto/.test(d))return ['🌤️','Cielo variable'];
+ if(/despejado|soleado/.test(d))return ['☀️','Despejado'];
+ if(/nublado parcial|nubes dispersas/.test(d))return ['⛅','Parcialmente nublado'];
+ if(/nublado|cubierto/.test(d))return ['☁️','Nublado'];
+ if(/neblina/.test(d))return ['🌫️','Neblina'];
+ return ['—','Consulta el detalle'];
+}
 function renderWeather(i){
  city=i;
- const weatherCities=[...routes.map(r=>r.name),'Arequipa'];
- const today=weatherToday(),entry=liveForecasts[weatherCities[i]]?.weather;
- const data=(entry?.ok?entry.items:[]).filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&r.date>=today).slice(0,7);
+ const weatherCities=[...routes.map(r=>r.name),'Arequipa'],name=weatherCities[i];
+ const today=weatherToday(),entry=liveForecasts[name]?.weather;
+ const data=(entry?.ok&&entry.source==='SENAMHI'&&freshTime(entry.fetched_at,12)?entry.items:[]).filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&r.date>=today&&typeof r.description==='string').slice(0,5);
  const current=data.find(r=>r.date===selectedDate)||data.find(r=>r.date===today)||data[0];
  if(current)selectedDate=current.date;
- const actualWeatherTime=entry?.fetched_at||forecastFetchedAt;
- const stale=actualWeatherTime&&Date.now()-Date.parse(actualWeatherTime)>2*3600000;
- const source=actualWeatherTime?new Date(actualWeatherTime).toLocaleString('es-PE',{timeZone:'America/Lima',dateStyle:'medium',timeStyle:'short'}):'';
  const citySelect='<select id="weatherCity" aria-label="Localidad del pronóstico" onchange="changeWeatherCity(Number(this.value))">'+[3,1,0,2].map(k=>'<option value="'+k+'" '+(i===k?'selected':'')+'>'+weatherCities[k]+'</option>').join('')+'</select>';
- let body;
- if(!current){body='<div class="wxhead"><label><h2>Pronóstico del tiempo</h2>'+citySelect+'</label>'+senamhiBox(weatherCities[i])+'<p>'+((forecastFetchedAt||forecastFetchFailed)?'Pronóstico actual no disponible. Consulta SENAMHI.':'Cargando pronóstico actualizado…')+'</p></div>';}
- else{
- const [icon,sky]=dayCondition(current);
- const buttons=data.map(r=>{const [em,desc]=dayCondition(r);return '<button type="button" id="wd-'+r.date+'" aria-pressed="'+(r.date===selectedDate)+'" onclick="chooseDay(\''+r.date+'\')" aria-label="'+dayLabel(r.date,true)+', '+desc+'"><span class="day-name">'+(r.date===today?'Hoy · ':'')+dayLabel(r.date)+'</span><span class="day-icon" aria-hidden="true">'+em+'</span><span class="day-desc">'+desc+'</span><span class="day-temp">'+format(r.max)+'° / '+format(r.min)+'°</span></button>'}).join('');
- const controls=[2,3].map(m=>'<button type="button" id="wm'+m+'" aria-pressed="'+(m===metric)+'" onclick="chooseMetric('+m+')">'+metricNames[m]+'</button>').join('');
- const unit=['°','°',' %',' mm'][metric],key=metricKeys[metric],scale=Math.max(metric===2?100:metric===3?5:30,...data.map(r=>Number.isFinite(r[key])?r[key]:0));
- const bars=data.map(r=>'<button type="button" aria-label="'+dayLabel(r.date,true)+', '+metricNames[metric]+', '+format(r[key])+unit+'" aria-pressed="'+(r.date===selectedDate)+'" onclick="chooseDay(\''+r.date+'\')">'+format(r[key])+unit+'<span class="bar" style="height:'+Math.max(2,80*(r[key]||0)/scale)+'px"></span>'+dayLabel(r.date).split(',')[0]+'</button>').join('');
- body=`<div class="wxhead"><label><h2>Pronóstico del tiempo</h2>${citySelect}</label>${currentPanel(entry,weatherCities[i])}<div class="wxday-summary"><strong>${icon} ${current.date===today?'Hoy · ':''}${dayLabel(current.date,true)} · ${sky}</strong>Pronóstico del día · condición predominante durante las horas de luz</div><div class="wxstats"><span>Máx. / mín.<strong>${format(current.max)}° / ${format(current.min)}°</strong></span><span>Prob. máxima de lluvia<strong>${format(current.chance)} %</strong></span><span>Acumulado previsto<strong>${format(current.rain)} mm</strong></span></div></div><div class="wxbody"><strong>Pronóstico por día</strong><div class="wxdays">${buttons}</div>${hourlyForecast(entry,current,today)}${compareWeather(entry,current,today)}${routeWxPanel(weatherCities[i],current)}<h3 style="font-size:19px;margin:20px 0 4px">Pronóstico de lluvia</h3><div class="metrics">${controls}</div><div class="bars">${bars}</div><small>${entry?.cached?'Pronóstico guardado · Open-Meteo temporalmente no disponible · ':stale?'Datos posiblemente desactualizados · ':''}Consulta del pronóstico: ${source} (Perú) · <a target="_blank" rel="noopener" href="https://open-meteo.com/">Open-Meteo</a> · <a target="_blank" rel="noopener" href="https://www.senamhi.gob.pe/mapas/mapa-estaciones-2/">Estaciones meteorológicas del Perú</a> · <a target="_blank" rel="noopener" href="https://www.gob.pe/9296-consultar-imagenes-de-satelite-senamhi">Imágenes de satélite</a> · <a target="_blank" rel="noopener" href="https://meteorologia.corpac.gob.pe/app/Meteorologia/tiempo/tiempoactual.php">Meteorología de aeropuertos</a>. El pronóstico no garantiza seguridad vial ni marítima.</small></div>`;
+ const source=entry?.fetched_at?peruStamp(entry.fetched_at):'';
+ const buttons=data.map(r=>{const [icon,label]=officialIcon(r.description);return '<button type="button" id="wd-'+r.date+'" aria-pressed="'+(r.date===selectedDate)+'" onclick="chooseDay(\''+r.date+'\')" aria-label="'+dayLabel(r.date,true)+', '+label+'"><span class="day-name">'+(r.date===today?'Hoy · ':'')+dayLabel(r.date)+'</span><span class="day-icon" aria-hidden="true">'+icon+'</span><span class="day-desc">'+label+'</span><span class="day-temp">'+format(r.max)+'° / '+format(r.min)+'°</span></button>'}).join('');
+ let body='<div class="wxhead"><label><h2>Pronóstico del tiempo</h2>'+citySelect+'</label><div class="wxnow"><div><strong>Fuente exclusiva · SENAMHI</strong><small>Observaciones y pronóstico oficial, sin modelos externos.</small></div>'+senamhiBox(name)+'</div>';
+ if(current){
+  const [icon,label]=officialIcon(current.description);
+  body+='<div class="wxday-summary"><strong>'+icon+' '+dayLabel(current.date,true)+' · '+label+'</strong><p>'+escapeWeather(current.description)+'</p></div><div class="wxstats"><span>Máxima prevista<strong>'+format(current.max)+'°C</strong></span><span>Mínima prevista<strong>'+format(current.min)+'°C</strong></span></div></div><div class="wxbody"><strong>Pronóstico por día</strong><div class="wxdays">'+buttons+'</div><small>'+(entry.cached?'Último pronóstico oficial recuperado · ':'Consulta oficial · ')+source+' (Perú). SENAMHI no proporciona probabilidades, acumulados ni datos horarios en el pronóstico textual de esta página. No es una observación instantánea.</small></div>';
+ }else{
+  body+='<div class="wxday-summary"><strong>'+(forecastFetchedAt||forecastFetchFailed?'Pronóstico oficial no disponible':'Consultando el pronóstico oficial…')+'</strong> '+(forecastFetchedAt||forecastFetchFailed?'SENAMHI no entregó datos vigentes para esta localidad. No se sustituirán por otros modelos.':'Esperando la actualización automática.')+'</div></div>';
  }
- const previous=document.getElementById('wxhours'),oldScroll=previous?.scrollLeft,oldDate=previous?.closest('.wxhourly')?.dataset.day;
  document.getElementById('forecast').innerHTML=body;
- const hourly=document.getElementById('wxhours'),hourSection=hourly?.closest('.wxhourly');
- if(hourly&&hourSection){hourSection.dataset.day=current?.date||'';if(oldDate===current?.date&&Number.isFinite(oldScroll))hourly.scrollLeft=oldScroll;else{const now=hourly.querySelector('[data-now]');if(now)hourly.scrollLeft=Math.max(0,now.offsetLeft-hourly.offsetLeft-20)}}
 }
 
 const geoMap=document.getElementById('peruMap');
@@ -340,10 +346,10 @@ selectRoute(0);
   const today=weatherToday();
   for(const {c,card} of cards){
     const entry=data?.sectors?.[c.city]?.weather,day=entry?.items?.find(x=>x.date===target),age=Date.now()-Date.parse(entry?.fetched_at||'');
-    const valid=today<=target&&day&&entry?.ok&&Number.isFinite(day.chance)&&Number.isFinite(day.rain)&&day.chance>=0&&day.chance<=100&&day.rain>=0&&Number.isFinite(age)&&age>=-300000&&age<=12*3600000;
+    const valid=today<=target&&day&&entry?.ok&&entry.source==='SENAMHI'&&Number.isFinite(day.chance)&&Number.isFinite(day.rain)&&day.chance>=0&&day.chance<=100&&day.rain>=0&&Number.isFinite(age)&&age>=-300000&&age<=12*3600000;
     const scoreEl=card.querySelector('.eval-score'),grade=card.querySelector('.eval-grade'),meter=card.querySelector('.eval-meter'),copy=card.querySelector('.eval-copy'),note=card.querySelector('.eval-note');
     if(today>target){scoreEl.textContent='—';grade.textContent='Revisión pendiente';meter.classList.add('unavailable');meter.setAttribute('aria-label','Evaluación vencida');copy.textContent='La evaluación para el 31 de diciembre ha vencido. Consulta los avisos oficiales y la calificación sanitaria actual antes de viajar.';note.textContent='Revisión editorial: '+review;continue}
-    let weather='No hay un pronóstico suficientemente reciente para calcular el índice. ';
+    let weather=entry?.source==='SENAMHI'&&entry.ok&&freshTime(entry.fetched_at,12)&&typeof day?.description==='string'?'Pronóstico oficial SENAMHI: '+escapeWeather(day.description)+' No se calcula el índice completo porque el pronóstico textual no contiene probabilidad ni acumulado de lluvia. ':'SENAMHI no entregó un pronóstico vigente para calcular el índice completo. ';
     if(valid){
       // Editorial index, not a probability: access 30, alternative return 10, weather 25, beaches 25, official alerts 10.
       const modelAmounts=availableModels(entry,day).map(x=>x.day.rain).sort((a,b)=>a-b);

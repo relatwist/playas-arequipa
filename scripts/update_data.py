@@ -232,37 +232,103 @@ def load_state():
             continue
     return {}
 
+
+# Public regional forecast pages, published by SENAMHI.
+from html.parser import HTMLParser
+class ForecastText(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts=[];self.hidden=0
+    def handle_starttag(self,tag,attrs):
+        if tag in ("script","style"):self.hidden+=1
+    def handle_endtag(self,tag):
+        if tag in ("script","style") and self.hidden:self.hidden-=1
+    def handle_data(self,data):
+        if not self.hidden and data.strip():self.parts.append(data.strip())
+MONTHS="enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
+WEEKDAYS="lunes martes miércoles jueves viernes sábado domingo".split()
+DAY_RE=re.compile(r"\b(lunes|martes|miércoles|jueves|viernes|sábado|domingo)\s*,?\s+(\d{1,2})\s+de\s+("+ "|".join(MONTHS)+r")\b\s*(?:de\s+(20\d{2}))?",re.I)
+HEADER_RE=re.compile(r"\b([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ ]{1,45}?)\s*[-–]\s*(AREQUIPA|MOQUEGUA)\b")
+TEMP_RE=re.compile(r"(-?\d{1,2}(?:[.,]\d+)?)\s*[°º]\s*C",re.I)
+def parse_official_forecast(raw, cities, today):
+    parser=ForecastText();parser.feed(raw)
+    text=" ".join(" ".join(parser.parts).split())
+    headers=list(HEADER_RE.finditer(text));out={}
+    for i,header in enumerate(headers):
+        name=normalize_title(header.group(1)).strip()
+        city=next((c for c in cities if normalize_title(c)==name),None)
+        if not city:continue
+        region_text=text[header.end():headers[i+1].start() if i+1<len(headers) else len(text)]
+        if len(region_text)>12000:region_text=region_text[:12000]
+        rows=list(DAY_RE.finditer(region_text));items=[]
+        for j,row in enumerate(rows):
+            date=None
+            for offset in range(6):
+                candidate=today+timedelta(days=offset)
+                if candidate.day==int(row.group(2)) and MONTHS[candidate.month-1]==row.group(3).lower() and WEEKDAYS[candidate.weekday()]==row.group(1).lower() and (not row.group(4) or int(row.group(4))==candidate.year):
+                    date=candidate.isoformat();break
+            if not date:continue
+            part=region_text[row.end():rows[j+1].start() if j+1<len(rows) else len(region_text)]
+            temps=list(TEMP_RE.finditer(part[:200]))
+            if len(temps)<2:continue
+            hi,lo=[float(t.group(1).replace(",",".")) for t in temps[:2]]
+            if not -15<=lo<=hi<=55:continue
+            description=part[temps[1].end():].strip()
+            # Keep the forecast sentence, not subsequent page headings or footer.
+            m=re.match(r"((?:Cielo|Nubosidad|Lluvia|Llovizna|Neblina|Soleado|Despejado|Cubierto|Parcialmente nublado|Nublado|Chubascos|Tormenta|Viento)[^.!?]{3,600}[.!?]?)",description,re.I)
+            if not m:continue
+            summary=m.group(1).strip()
+            if len(summary)>500:continue
+            items.append({"date":date,"max":hi,"min":lo,"description":summary})
+        if items:out[city]=sorted({r["date"]:r for r in items}.values(),key=lambda r:r["date"])
+    return out
+
+def regional_forecast(region,cities):
+    today=(NOW-timedelta(hours=5)).date()
+    urls=[f"https://www.senamhi.gob.pe/?dp={region}&p=pronostico-meteorologico",
+          f"https://www.senamhi.gob.pe/servicios/main.php?dp={region}&p=pronostico-meteorologico",
+          f"https://web2.senamhi.gob.pe/?dp={region}&p=pronostico-meteorologico"]
+    results={}
+    for url in urls:
+        try:
+            raw=get(url).decode("utf-8",errors="replace")
+            rows=parse_official_forecast(raw,cities,today)
+            print("SENAMHI pronóstico",region,"localidades",list(rows))
+            for city,items in rows.items():
+                if city not in results:results[city]={"items":items,"fetched_at":NOW.isoformat(),"source":"SENAMHI","ok":True,"cached":False}
+            if all(city in results for city in cities):break
+        except Exception as e:
+            print("SENAMHI pronóstico",region,type(e).__name__,str(e)[:160])
+    return results
+
+def senamhi_forecasts():
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a=pool.submit(regional_forecast,"arequipa",["Arequipa","Camaná","Mollendo"])
+        m=pool.submit(regional_forecast,"moquegua",["Ilo"])
+        return {**a.result(),**m.result()}
+
 def fetch():
     state=load_state()
     data={"attempted_at":NOW.isoformat(),"sectors":{}}
-    weather_state={**WEATHER_SEED, **state.get("_weather", {})}
+    weather_state=state.get("_senamhi_forecast",{})
     local_date=(NOW-timedelta(hours=5)).date().isoformat()
-    try:
-        fresh_weather=weather_all()
-    except Exception as e:
-        print("Open-Meteo",type(e).__name__,str(e)[:200])
-        fresh_weather={}
-    senamhi=senamhi_all()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f=pool.submit(senamhi_forecasts)
+        o=pool.submit(senamhi_all)
+        fresh_weather=f.result()
+        senamhi=o.result()
     for city in SECTORS:
         entry={"senamhi":senamhi.get(city,{"ok":False,"reason":"unavailable"})}
+        if city in fresh_weather:
+            weather_state[city]=fresh_weather[city]
+        saved=weather_state.get(city,{})
         try:
-            fresh=fresh_weather.get(city,{})
-            items=fresh.get("items",[])
-            if not items:
-                raise ValueError("Empty forecast")
-            prior=weather_state.get(city,{})
-            hourly=fresh.get("hourly",[])
-            hourly_at=NOW.isoformat() if hourly else prior.get("hourly_fetched_at")
-            if not hourly:
-                hourly=[h for h in prior.get("hourly",[]) if h.get("time","")[:10]>=local_date]
-            weather_state[city]={"items":items,"fetched_at":NOW.isoformat(),"hourly":hourly,"hourly_fetched_at":hourly_at,"hourly_cached":bool(hourly and not fresh.get("hourly")),"current":fresh.get("current"),"models":fresh.get("models",{}),"observation":fresh.get("observation")}
-            entry["weather"]={"ok":True,"cached":False,**weather_state[city]}
-        except Exception as e:
-            print(city,"weather",type(e).__name__,str(e)[:200])
-            cached=weather_state.get(city,{})
-            items=[item for item in cached.get("items",[]) if item.get("date","")>=local_date]
-            hourly=[h for h in cached.get("hourly",[]) if h.get("time","")[:10]>=local_date]
-            entry["weather"]={"ok":bool(items),"cached":bool(items),"items":items,"fetched_at":cached.get("fetched_at"),"hourly":hourly,"hourly_fetched_at":cached.get("hourly_fetched_at"),"hourly_cached":bool(hourly)}
+            age=NOW-datetime.fromisoformat(saved["fetched_at"])
+            items=[r for r in saved.get("items",[]) if r["date"]>=local_date]
+            if not timedelta(0)<=age<=timedelta(hours=12) or saved.get("source")!="SENAMHI" or not items:raise ValueError("No recent official forecast")
+            entry["weather"]={**saved,"items":items,"cached":city not in fresh_weather}
+        except (KeyError,TypeError,ValueError):
+            entry["weather"]={"ok":False,"source":"SENAMHI","items":[]}
         if city == "Arequipa":
             data["sectors"][city]=entry
             continue
@@ -284,8 +350,9 @@ def fetch():
             if cached:
                 state[city]={**cached,"items":items}
         data["sectors"][city]=entry
-    data["route_weather"]={name:{"items":fresh_weather[name]["items"],"current":fresh_weather[name].get("current"),"fetched_at":NOW.isoformat()} for name in ROAD_POINTS if name in fresh_weather}
-    state["_weather"]=weather_state
+    data["route_weather"]={}
+    state.pop("_weather",None)
+    state["_senamhi_forecast"]=weather_state
     Path(".state").mkdir(exist_ok=True)
     Path(".state/last-good.json").write_text(json.dumps(state,ensure_ascii=False,indent=2))
     return data
